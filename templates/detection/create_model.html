@@ -1,0 +1,560 @@
+{% extends 'detection/base.html' %}
+
+{% block title %}Создание модели — DefectDetect{% endblock %}
+
+{% block content %}
+<style>
+#modelForm{
+  --ink:#16181c; --steel:#5c636e; --mute:#8b929c;
+  --line:#ccd1d8; --line-soft:#e4e7ec; --paper:#fff; --plate:#f3f4f6;
+  --ok:#1c6b45; --bad:#a51f27; --sel:#1f4fd8; --warn:#8a5a00;
+  --mono:ui-monospace,"Cascadia Mono","Consolas","SF Mono",monospace;
+}
+.dd-panel{background:var(--paper);border:1px solid var(--line);border-radius:2px}
+.dd-panel+.dd-panel{margin-top:1rem}
+.dd-panel-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;
+  padding:.55rem .9rem;border-bottom:1px solid var(--line);background:var(--plate)}
+.dd-panel-title{font-family:var(--mono);font-size:.74rem;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink);margin:0}
+.dd-panel-body{padding:.9rem}
+.dd-stats{display:flex;gap:.35rem;flex-wrap:wrap}
+.dd-stat{font-family:var(--mono);font-size:.7rem;letter-spacing:.04em;color:var(--steel);
+  border:1px solid var(--line);background:var(--paper);padding:.15rem .45rem}
+.dd-stat b{color:var(--ink)}
+
+.dd-row{align-items:stretch}
+.dd-row>.dd-col{display:flex}
+.dd-zone{flex:1 1 auto;width:100%;display:flex;flex-direction:column;gap:.7rem;padding:.9rem;
+  border:1px dashed var(--line);border-radius:2px;background:var(--paper)}
+.dd-zone--ref{justify-content:center}
+.dd-zone--def{justify-content:flex-start}
+.dd-zone.is-drag{border-style:solid;border-color:var(--sel);background:#f5f7ff}
+.dd-zone-head{border-bottom:1px solid var(--line-soft);padding-bottom:.55rem}
+.dd-zone-title{font-family:var(--mono);font-size:.76rem;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink);margin:0}
+.dd-zone-title span{color:var(--mute);font-weight:400;margin-right:.4rem}
+.dd-zone-hint{font-size:.78rem;color:var(--mute);margin:.2rem 0 0}
+
+.dd-drop{position:relative;display:block;overflow:hidden;cursor:pointer;border:1px solid var(--line);
+  border-radius:2px;background:var(--plate)}
+.dd-drop:hover{border-color:var(--ink)}
+.dd-drop:focus-within{outline:2px solid var(--sel);outline-offset:1px}
+.dd-drop.is-drag{border-color:var(--sel);background:#eef2ff}
+.dd-drop.is-bad{border-color:var(--bad);background:#fdf4f4}
+.dd-file{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.dd-drop-body{display:flex;align-items:center;gap:.5rem;padding:.5rem .7rem;pointer-events:none}
+.dd-drop-key{font-family:var(--mono);font-size:.68rem;font-weight:700;letter-spacing:.08em;
+  border:1px solid var(--ink);padding:.1rem .35rem;color:var(--ink);background:var(--paper)}
+.dd-drop-text{font-size:.78rem;color:var(--steel)}
+
+.dd-preview{display:flex;flex-wrap:wrap;gap:.3rem;max-height:168px;overflow:auto;padding:.1rem;
+  scrollbar-width:thin;scrollbar-color:#b9bfc8 var(--plate)}
+.dd-preview::-webkit-scrollbar{width:8px;height:8px}
+.dd-preview::-webkit-scrollbar-track{background:var(--plate)}
+.dd-preview::-webkit-scrollbar-thumb{background:#b9bfc8}
+.dd-preview::-webkit-scrollbar-thumb:hover{background:var(--ink)}
+.dd-thumb{width:60px;height:60px;object-fit:cover;border:1px solid var(--line);border-radius:0;background:var(--plate)}
+.dd-more{display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:.72rem;color:var(--steel)}
+
+.dd-batch{position:relative;--type:#8b929c;border:1px solid var(--line);border-left:3px solid var(--type);
+  border-radius:2px;background:var(--paper);padding:.7rem .8rem;margin-top:.6rem}
+.dd-batch-head{display:flex;align-items:center;gap:.5rem;margin-bottom:.55rem}
+.dd-batch-title{font-family:var(--mono);font-size:.74rem;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink)}
+.dd-chip{font-family:var(--mono);font-size:.68rem;color:var(--mute);border:1px solid var(--line-soft);padding:.1rem .35rem}
+.dd-chip.is-on{color:var(--ink);border-color:var(--line)}
+.dd-remove{margin-left:auto;width:24px;height:24px;border:1px solid var(--line);border-radius:2px;
+  background:var(--paper);color:var(--steel);font-family:var(--mono);font-size:.8rem;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center}
+.dd-remove:hover{border-color:var(--bad);color:var(--bad);background:#fdf4f4}
+.dd-field{margin-top:.55rem}
+.dd-label{display:block;font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--mute);margin-bottom:.25rem}
+.dd-select{border-radius:2px;border-color:var(--line);font-size:.85rem}
+.dd-select:focus{border-color:var(--sel);box-shadow:none;outline:2px solid rgba(31,79,216,.2);outline-offset:0}
+.dd-select.is-bad{border-color:var(--bad)}
+.dd-error{font-family:var(--mono);font-size:.7rem;color:var(--bad);margin:.4rem 0 0}
+.dd-in{animation:ddIn .14s linear}
+@keyframes ddIn{from{opacity:0}to{opacity:1}}
+
+.dd-empty{margin-top:.6rem;padding:.8rem;text-align:center;border:1px dashed var(--line);
+  background:var(--plate);color:var(--mute);font-size:.78rem}
+.dd-add{margin-top:.7rem;font-family:var(--mono);font-size:.72rem;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink);background:var(--paper);border:1px solid var(--ink);
+  border-radius:2px;padding:.4rem .7rem}
+.dd-add:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.dd-add:disabled{opacity:.4;cursor:not-allowed}
+.dd-tags{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem}
+.dd-tag{--type:#8b929c;font-family:var(--mono);font-size:.68rem;letter-spacing:.04em;color:var(--ink);
+  border:1px solid var(--line);border-left:3px solid var(--type);padding:.15rem .4rem;background:var(--plate)}
+.dd-undo{display:flex;align-items:center;gap:.6rem;margin-top:.6rem;padding:.4rem .6rem;
+  border:1px solid #d9c48a;background:#fdf8e9;color:var(--warn);font-size:.76rem}
+.dd-undo button{margin-left:auto;border:0;background:none;color:var(--warn);font-family:var(--mono);
+  font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-decoration:underline}
+.dd-alert{border:1px solid var(--bad);border-left:4px solid var(--bad);background:#fdf4f4;color:var(--bad);
+  padding:.6rem .8rem;font-size:.82rem;margin-bottom:1rem;border-radius:2px}
+.dd-actions{display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-top:1rem}
+.dd-btn-back{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--steel);background:var(--paper);border:1px solid var(--line);border-radius:2px;padding:.55rem .9rem}
+.dd-btn-back:hover{border-color:var(--ink);color:var(--ink)}
+.dd-submit{font-family:var(--mono);font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:#fff;background:var(--ink);border:1px solid var(--ink);border-radius:2px;padding:.7rem 1.4rem}
+.dd-submit:hover:not(:disabled){background:#000;color:#fff}
+.dd-submit:active:not(:disabled){transform:translateY(1px)}
+.dd-submit:disabled{opacity:.6}
+#modelForm .form-control{border-radius:2px;border-color:var(--line)}
+#modelForm .form-control:focus{border-color:var(--sel);box-shadow:none}
+@media (max-width:575.98px){
+  .dd-zone,.dd-panel-body{padding:.7rem}
+  .dd-thumb{width:52px;height:52px}
+  .dd-actions{flex-direction:column-reverse;align-items:stretch}
+  .dd-submit,.dd-btn-back{width:100%;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){.dd-in{animation:none}.dd-submit:active:not(:disabled){transform:none}}
+</style>
+
+<div class="mb-4 fade-in">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Модели</a></li>
+            <li class="breadcrumb-item active">Создание модели</li>
+        </ol>
+    </nav>
+    <h1 class="h3 mb-1">Создание модели</h1>
+    <p class="text-muted mb-0">Эталонные детали и пачки брака по типам дефектов. Обучение выполняется в фоне.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" id="modelForm" class="fade-in" novalidate>
+    {% csrf_token %}
+
+    <div class="dd-alert" id="formAlert" role="alert" aria-live="assertive" hidden></div>
+    {% if batch_errors %}
+    <div class="dd-alert" role="alert">{% for err in batch_errors %}<div>{{ err }}</div>{% endfor %}</div>
+    {% endif %}
+
+    <section class="dd-panel">
+        <div class="dd-panel-head"><h2 class="dd-panel-title">01 / Паспорт модели</h2></div>
+        <div class="dd-panel-body">
+            <div class="mb-3">
+                <label for="{{ form.name.id_for_label }}" class="dd-label">Название *</label>
+                {{ form.name }}
+                {% if form.name.errors %}<div class="dd-error">{{ form.name.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="mb-0">
+                <label for="{{ form.description.id_for_label }}" class="dd-label">Описание</label>
+                {{ form.description }}
+            </div>
+        </div>
+    </section>
+
+    <section class="dd-panel">
+        <div class="dd-panel-head">
+            <h2 class="dd-panel-title">02 / Данные для обучения</h2>
+            <div class="dd-stats" aria-live="polite">
+                <span class="dd-stat">ЭТАЛОН <b id="statRef">0</b></span>
+                <span class="dd-stat">БРАК <b id="statDef">0</b></span>
+                <span class="dd-stat">ТИПОВ <b id="statTypes">0</b></span>
+            </div>
+        </div>
+        <div class="dd-panel-body">
+            <div class="row g-3 dd-row">
+
+                <div class="col-lg-6 dd-col">
+                    <section class="dd-zone dd-zone--ref" id="referenceZone">
+                        <div class="dd-zone-head">
+                            <h3 class="dd-zone-title"><span>A</span>Эталонные детали</h3>
+                            <p class="dd-zone-hint">Детали без дефектов</p>
+                        </div>
+                        <label class="dd-drop" data-drop for="refInput">
+                            <input type="file" class="dd-file" id="refInput" name="reference_images"
+                                   multiple accept="image/*" required>
+                            <span class="dd-drop-body">
+                                <span class="dd-drop-key">ОБЗОР</span>
+                                <span class="dd-drop-text">Выберите файлы или перетащите сюда</span>
+                            </span>
+                        </label>
+                        <div class="dd-preview" id="refPreview" hidden></div>
+                        <p class="dd-error" id="refError" hidden></p>
+                    </section>
+                </div>
+
+                <div class="col-lg-6 dd-col">
+                    <section class="dd-zone dd-zone--def" id="defectiveZone">
+                        <div class="dd-zone-head">
+                            <h3 class="dd-zone-title"><span>B</span>Бракованные детали</h3>
+                            <p class="dd-zone-hint">Отдельная пачка на каждый тип дефекта</p>
+                        </div>
+
+                        <div id="defectBatches"></div>
+                        <div class="dd-empty" id="batchesEmpty" hidden>Пачек нет. Добавьте первую.</div>
+
+                        <button type="button" class="dd-add" id="addBatch">+ Добавить тип дефекта</button>
+
+                        <div class="dd-undo" id="undoBar" hidden>
+                            <span id="undoText"></span>
+                            <button type="button" id="undoBtn">Вернуть</button>
+                        </div>
+
+                        <div class="dd-tags" id="typeTags"></div>
+                    </section>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <div class="dd-actions">
+        <a href="{% url 'dashboard' %}" class="dd-btn-back">Отмена</a>
+        <button type="submit" class="dd-submit" id="submitBtn">Создать и обучить</button>
+    </div>
+</form>
+
+<template id="batchTemplate">
+    <article class="dd-batch dd-in" data-batch>
+        <div class="dd-batch-head">
+            <span class="dd-batch-title" data-title>Пачка 1</span>
+            <span class="dd-chip" data-count>0 файлов</span>
+            <button type="button" class="dd-remove" data-remove aria-label="Удалить пачку 1">×</button>
+        </div>
+        <label class="dd-drop" data-drop>
+            <input type="file" class="dd-file" data-files multiple accept="image/*" required>
+            <span class="dd-drop-body">
+                <span class="dd-drop-key">ОБЗОР</span>
+                <span class="dd-drop-text">Выберите файлы или перетащите сюда</span>
+            </span>
+        </label>
+        <div class="dd-preview" data-preview hidden></div>
+        <div class="dd-field">
+            <label class="dd-label" data-type-label>Тип дефекта</label>
+            <select class="form-select dd-select" data-type required>
+                <option value="" selected disabled hidden>— выберите —</option>
+                {% for value, label in defect_types %}
+                <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <p class="dd-error" data-error hidden></p>
+    </article>
+</template>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const form = document.getElementById('modelForm');
+    if (!form) return;
+
+    const batches   = document.getElementById('defectBatches');
+    const tpl       = document.getElementById('batchTemplate');
+    const addBtn    = document.getElementById('addBatch');
+    const emptyBox  = document.getElementById('batchesEmpty');
+    const alertBox  = document.getElementById('formAlert');
+    const submitBtn = document.getElementById('submitBtn');
+    const undoBar   = document.getElementById('undoBar');
+    const undoBtn   = document.getElementById('undoBtn');
+    const undoText  = document.getElementById('undoText');
+    const tagsBox   = document.getElementById('typeTags');
+    const refInput  = document.getElementById('refInput');
+    const refPreview= document.getElementById('refPreview');
+    const refError  = document.getElementById('refError');
+    const refZone   = document.getElementById('referenceZone');
+    const defZone   = document.getElementById('defectiveZone');
+    const statRef   = document.getElementById('statRef');
+    const statDef   = document.getElementById('statDef');
+    const statTypes = document.getElementById('statTypes');
+
+    const COLORS = {
+        crack: '#a51f27', chip: '#8a5a00', scratch: '#5b3fa8',
+        corrosion: '#9c4a12', deformation: '#1f4fd8', other: '#5c636e'
+    };
+    const NEUTRAL = '#8b929c';
+    const MAX_BATCHES = Array.from(tpl.content.querySelector('[data-type]').options).filter(o => o.value).length;
+    const submitHTML = submitBtn.innerHTML;
+
+    let pending = null, undoTimer = null;
+
+    const color = v => COLORS[v] || NEUTRAL;
+    const nodes = () => Array.from(batches.querySelectorAll('[data-batch]'));
+    const plural = (n, a, b, c) => {
+        const m = n % 100, k = n % 10;
+        if (m > 10 && m < 20) return c;
+        if (k === 1) return a;
+        if (k >= 2 && k <= 4) return b;
+        return c;
+    };
+
+    function paint(batch) {
+        const sel = batch.querySelector('[data-type]');
+        batch.style.setProperty('--type', sel.value ? color(sel.value) : NEUTRAL);
+    }
+
+    function preview(input, box, chip) {
+        (box._urls || []).forEach(URL.revokeObjectURL);
+        box._urls = [];
+        box.innerHTML = '';
+        const files = Array.from(input.files);
+        if (chip) {
+            chip.textContent = files.length + ' ' + plural(files.length, 'файл', 'файла', 'файлов');
+            chip.classList.toggle('is-on', files.length > 0);
+        }
+        box.hidden = files.length === 0;
+        files.slice(0, 12).forEach(f => {
+            const url = URL.createObjectURL(f);
+            box._urls.push(url);
+            const img = document.createElement('img');
+            img.src = url; img.className = 'dd-thumb'; img.alt = f.name; img.title = f.name; img.loading = 'lazy';
+            box.appendChild(img);
+        });
+        if (files.length > 12) {
+            const more = document.createElement('div');
+            more.className = 'dd-thumb dd-more';
+            more.textContent = '+' + (files.length - 12);
+            box.appendChild(more);
+        }
+    }
+
+    function appendFiles(input, list) {
+        if (typeof DataTransfer === 'undefined') return false;
+        const dt = new DataTransfer();
+        const seen = new Set();
+        Array.from(input.files).forEach(f => { seen.add(f.name + '|' + f.size); dt.items.add(f); });
+        Array.from(list).forEach(f => {
+            const key = f.name + '|' + f.size;
+            if (f.type && f.type.indexOf('image/') !== 0) return;
+            if (seen.has(key)) return;
+            seen.add(key); dt.items.add(f);
+        });
+        input.files = dt.files;
+        return true;
+    }
+
+    function wireDrop(label, input, zone) {
+        ['dragenter', 'dragover'].forEach(ev => label.addEventListener(ev, e => {
+            e.preventDefault(); e.stopPropagation();
+            label.classList.add('is-drag'); zone.classList.add('is-drag');
+        }));
+        ['dragleave', 'dragend'].forEach(ev => label.addEventListener(ev, e => {
+            e.preventDefault(); e.stopPropagation();
+            label.classList.remove('is-drag'); zone.classList.remove('is-drag');
+        }));
+        label.addEventListener('drop', e => {
+            e.preventDefault(); e.stopPropagation();
+            label.classList.remove('is-drag'); zone.classList.remove('is-drag');
+            if (e.dataTransfer && e.dataTransfer.files.length && appendFiles(input, e.dataTransfer.files)) {
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+    }
+
+    function syncTypes() {
+        const selects = nodes().map(b => b.querySelector('[data-type]'));
+        const taken = new Set(selects.map(s => s.value).filter(Boolean));
+        selects.forEach(s => {
+            Array.from(s.options).forEach(o => {
+                if (!o.value) return;
+                const used = taken.has(o.value) && o.value !== s.value;
+                o.disabled = used; o.hidden = used;
+            });
+        });
+        const full = selects.length >= MAX_BATCHES;
+        addBtn.disabled = full;
+        addBtn.title = full ? 'Все типы дефектов уже добавлены' : '';
+    }
+
+    function renumber() {
+        const list = nodes();
+        list.forEach((b, i) => {
+            const n = i + 1;
+            const files = b.querySelector('[data-files]');
+            const type = b.querySelector('[data-type]');
+            b.dataset.index = i;
+            b.querySelector('[data-title]').textContent = 'Пачка ' + n;
+            b.querySelector('[data-remove]').setAttribute('aria-label', 'Удалить пачку ' + n);
+            files.name = 'defective_images_' + i;
+            files.id = 'defective_images_' + i;
+            b.querySelector('[data-drop]').setAttribute('for', files.id);
+            type.name = 'defect_type_' + i;
+            type.id = 'defect_type_' + i;
+            b.querySelector('[data-type-label]').setAttribute('for', type.id);
+        });
+        emptyBox.hidden = list.length > 0;
+    }
+
+    function updateStats() {
+        let def = 0;
+        const used = new Map();
+        nodes().forEach(b => {
+            const f = b.querySelector('[data-files]');
+            const t = b.querySelector('[data-type]');
+            def += f.files.length;
+            if (t.value) {
+                const prev = used.get(t.value) || { label: t.options[t.selectedIndex].textContent, n: 0 };
+                prev.n += f.files.length;
+                used.set(t.value, prev);
+            }
+        });
+        statRef.textContent = refInput.files.length;
+        statDef.textContent = def;
+        statTypes.textContent = used.size;
+        tagsBox.innerHTML = '';
+        used.forEach((v, k) => {
+            const tag = document.createElement('span');
+            tag.className = 'dd-tag';
+            tag.style.setProperty('--type', color(k));
+            tag.textContent = v.label.toUpperCase() + ' · ' + v.n;
+            tagsBox.appendChild(tag);
+        });
+    }
+
+    function setError(batch, msg) {
+        const box = batch.querySelector('[data-error]');
+        box.textContent = msg;
+        box.hidden = !msg;
+    }
+
+    function clearErrors() {
+        alertBox.hidden = true;
+        alertBox.textContent = '';
+        refError.hidden = true;
+        refInput.closest('[data-drop]').classList.remove('is-bad');
+        nodes().forEach(b => {
+            setError(b, '');
+            b.querySelector('[data-type]').classList.remove('is-bad');
+            b.querySelector('[data-drop]').classList.remove('is-bad');
+        });
+    }
+
+    function dropUrls(batch) {
+        const box = batch.querySelector('[data-preview]');
+        (box._urls || []).forEach(URL.revokeObjectURL);
+        box._urls = [];
+    }
+
+    function finalizeUndo() {
+        if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+        if (pending) { dropUrls(pending.node); pending = null; }
+        undoBar.hidden = true;
+    }
+
+    function removeBatch(batch) {
+        const idx = nodes().indexOf(batch);
+        const title = batch.querySelector('[data-title]').textContent;
+        finalizeUndo();
+        pending = { node: batch, idx: idx };
+        batch.remove();
+        renumber(); syncTypes(); updateStats();
+        undoText.textContent = title + ' удалена';
+        undoBar.hidden = false;
+        undoTimer = setTimeout(finalizeUndo, 6000);
+    }
+
+    undoBtn.addEventListener('click', function () {
+        if (!pending) return;
+        batches.insertBefore(pending.node, nodes()[pending.idx] || null);
+        pending = null;
+        if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+        undoBar.hidden = true;
+        renumber(); syncTypes(); updateStats();
+    });
+
+    function wire(batch) {
+        const files = batch.querySelector('[data-files]');
+        const type = batch.querySelector('[data-type]');
+        const box = batch.querySelector('[data-preview]');
+        const chip = batch.querySelector('[data-count]');
+
+        files.addEventListener('change', function () {
+            preview(files, box, chip);
+            batch.querySelector('[data-drop]').classList.remove('is-bad');
+            setError(batch, '');
+            updateStats();
+        });
+        type.addEventListener('change', function () {
+            paint(batch); syncTypes();
+            type.classList.remove('is-bad');
+            setError(batch, '');
+            updateStats();
+        });
+        batch.querySelector('[data-remove]').addEventListener('click', function () { removeBatch(batch); });
+        wireDrop(batch.querySelector('[data-drop]'), files, defZone);
+        paint(batch);
+    }
+
+    function addBatch(focus) {
+        if (nodes().length >= MAX_BATCHES) return;
+        const batch = tpl.content.firstElementChild.cloneNode(true);
+        batches.appendChild(batch);
+        wire(batch);
+        renumber(); syncTypes(); updateStats();
+        if (focus) batch.querySelector('[data-type]').focus();
+    }
+
+    addBtn.addEventListener('click', function () { addBatch(true); });
+
+    refInput.addEventListener('change', function () {
+        preview(refInput, refPreview, null);
+        refError.hidden = true;
+        refInput.closest('[data-drop]').classList.remove('is-bad');
+        updateStats();
+    });
+    wireDrop(refInput.closest('[data-drop]'), refInput, refZone);
+
+    ['dragover', 'drop'].forEach(ev => window.addEventListener(ev, function (e) {
+        if (e.target && e.target.closest && e.target.closest('[data-drop]')) return;
+        e.preventDefault();
+    }));
+
+    form.addEventListener('submit', function (e) {
+        clearErrors();
+        let first = null;
+        const problems = [];
+
+        if (!refInput.files.length) {
+            refInput.closest('[data-drop]').classList.add('is-bad');
+            refError.textContent = 'Загрузите хотя бы одно эталонное изображение';
+            refError.hidden = false;
+            first = refInput;
+            problems.push('нет эталонных изображений');
+        }
+
+        const list = nodes();
+        if (!list.length) {
+            problems.push('нет ни одной пачки брака');
+            if (!first) first = addBtn;
+        }
+        list.forEach(function (b, i) {
+            const t = b.querySelector('[data-type]');
+            const f = b.querySelector('[data-files]');
+            const msgs = [];
+            if (!t.value) { t.classList.add('is-bad'); msgs.push('выберите тип дефекта'); }
+            if (!f.files.length) { b.querySelector('[data-drop]').classList.add('is-bad'); msgs.push('добавьте изображения'); }
+            if (msgs.length) {
+                setError(b, 'Пачка ' + (i + 1) + ': ' + msgs.join(', '));
+                problems.push('пачка ' + (i + 1));
+                if (!first) first = t.value ? f : t;
+            }
+        });
+
+        if (problems.length) {
+            e.preventDefault();
+            alertBox.textContent = 'Проверьте данные: ' + problems.join('; ') + '.';
+            alertBox.hidden = false;
+            alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (first && first.focus) first.focus({ preventScroll: true });
+            return;
+        }
+
+        finalizeUndo();
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Загрузка данных...';
+    });
+
+    window.addEventListener('pageshow', function () {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = submitHTML;
+    });
+
+    addBatch(false);
+})();
+</script>
+{% endblock %}

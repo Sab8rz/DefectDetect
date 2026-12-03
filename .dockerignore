@@ -1,0 +1,17 @@
+__pycache__
+*.pyc
+*.pyo
+.git
+.gitignore
+.venv
+venv
+env
+*.md
+docker-compose.yml
+Dockerfile
+.env
+.vscode
+.idea
+media/
+db.sqlite3
+staticfiles/

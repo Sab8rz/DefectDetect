@@ -1,0 +1,257 @@
+{% extends 'detection/base.html' %}
+
+{% block title %}{{ model.name }} — DefectDetect{% endblock %}
+
+{% block content %}
+<div class="mb-4 fade-in">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Модели</a></li>
+            <li class="breadcrumb-item active">{{ model.name }}</li>
+        </ol>
+    </nav>
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <h1 class="h3 mb-1">{{ model.name }}</h1>
+            {% if model.description %}
+            <p class="text-muted mb-0">{{ model.description }}</p>
+            {% endif %}
+        </div>
+        <span class="badge-status badge-{{ model.status }}" id="statusBadge">
+            {% if model.status == 'training' %}
+            <span class="training-animation">⏳</span>
+            {% endif %}
+            {{ model.get_status_display }}
+        </span>
+    </div>
+</div>
+
+<!-- Метрики модели -->
+{% if model.status == 'completed' %}
+<div class="card mb-4 fade-in">
+    <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>Метрики модели</h5>
+        <small class="text-muted">Обучение заняло {{ model.training_duration }} сек.</small>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value" id="metricAccuracy">{{ model.accuracy|floatformat:4 }}</div>
+                    <div class="metric-label">Accuracy (Точность)</div>
+                    <div class="progress mt-2" style="height: 4px;">
+                        <div class="progress-bar bg-primary" style="width: {{ model.accuracy|floatformat:0 }}%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value" id="metricPrecision" style="color: var(--success);">{{ model.precision|floatformat:4 }}</div>
+                    <div class="metric-label">Precision</div>
+                    <div class="progress mt-2" style="height: 4px;">
+                        <div class="progress-bar bg-success" style="width: {{ model.precision|floatformat:0 }}%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value" id="metricRecall" style="color: var(--warning);">{{ model.recall|floatformat:4 }}</div>
+                    <div class="metric-label">Recall</div>
+                    <div class="progress mt-2" style="height: 4px;">
+                        <div class="progress-bar bg-warning" style="width: {{ model.recall|floatformat:0 }}%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value" id="metricF1" style="color: #8b5cf6;">{{ model.f1_score|floatformat:4 }}</div>
+                    <div class="metric-label">F1 Score</div>
+                    <div class="progress mt-2" style="height: 4px;">
+                        <div class="progress-bar" style="width: {{ model.f1_score|floatformat:0 }}%; background-color: #8b5cf6;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row g-3 mt-2">
+            <div class="col-md-6">
+                <div class="metric-card">
+                    <div class="metric-value" id="metricLoss" style="color: var(--danger); font-size: 1.5rem;">{{ model.loss|floatformat:4 }}</div>
+                    <div class="metric-label">Loss (Потери)</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="metric-card">
+                    <div class="metric-value" id="metricDuration" style="color: var(--text-secondary); font-size: 1.5rem;">{{ model.training_duration }} сек</div>
+                    <div class="metric-label">Время обучения</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% elif model.status == 'training' or model.status == 'pending' %}
+<div class="card mb-4 fade-in">
+    <div class="card-body text-center py-5">
+        <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+        <h5 id="trainingStatus">
+            {% if model.status == 'training' %}
+            Модель обучается...
+            {% else %}
+            Ожидание в очереди...
+            {% endif %}
+        </h5>
+        <p class="text-muted">Вы можете перейти на другие страницы — обучение продолжается в фоне</p>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-primary">
+            <i class="bi bi-arrow-left me-1"></i> Вернуться к списку моделей
+        </a>
+    </div>
+</div>
+{% elif model.status == 'failed' %}
+<div class="card mb-4 fade-in border-danger">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 3rem;"></i>
+        <h5 class="mt-3">Ошибка обучения</h5>
+        <p class="text-muted">Произошла ошибка при обучении модели. Попробуйте переобучить.</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Действия -->
+<div class="card mb-4 fade-in">
+    <div class="card-header bg-transparent">
+        <h5 class="mb-0"><i class="bi bi-gear me-2"></i>Действия</h5>
+    </div>
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2">
+            {% if model.status == 'completed' %}
+            <a href="{% url 'download_model' model.pk %}" class="btn btn-success">
+                <i class="bi bi-download me-1"></i> Скачать модель
+            </a>
+            {% endif %}
+            
+            <form method="post" action="{% url 'retrain_model' model.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-primary">
+                    <i class="bi bi-arrow-repeat me-1"></i> Переобучить модель
+                </button>
+            </form>
+            
+            <form method="post" action="{% url 'delete_model' model.pk %}" class="d-inline" 
+                  onsubmit="return confirm('Вы уверены, что хотите удалить модель?')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger">
+                    <i class="bi bi-trash me-1"></i> Удалить
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Данные обучения -->
+<div class="card mb-4 fade-in">
+    <div class="card-header bg-transparent">
+        <h5 class="mb-0"><i class="bi bi-images me-2"></i>Данные обучения</h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <h6 class="text-success"><i class="bi bi-check-circle me-1"></i>Эталонные детали ({{ reference_count }})</h6>
+                {% if reference_images %}
+                <div class="image-grid mt-2">
+                    {% for img in reference_images|slice:":12" %}
+                    <img src="{{ img.image.url }}" class="image-preview" title="{{ img.filename }}">
+                    {% endfor %}
+                </div>
+                {% if reference_count > 12 %}
+                <small class="text-muted mt-2 d-block">...и ещё {{ reference_count|add:"-12" }} изображений</small>
+                {% endif %}
+                {% else %}
+                <p class="text-muted small">Нет изображений</p>
+                {% endif %}
+            </div>
+            <div class="col-md-6">
+                <h6 class="text-danger"><i class="bi bi-x-circle me-1"></i>Бракованные детали ({{ defective_count }})</h6>
+                {% regroup defective_images by defect_type as by_type %}
+                {% if by_type %}
+                {% for group in by_type %}
+                <div class="mt-2">
+                    <small class="fw-semibold">{% with type=group.grouper %}{% for v, l in defect_types %}{% if v == type %}{{ l }}{% endif %}{% endfor %}{% endwith %}{% if not group.grouper %}Не указан{% endif %}</small>
+                    <div class="image-grid mt-1">
+                        {% for img in group.list|slice:":12" %}
+                        <img src="{{ img.image.url }}" class="image-preview" title="{{ img.filename }}">
+                        {% endfor %}
+                        {% if group.list|length > 12 %}
+                        <div class="image-preview d-flex align-items-center justify-content-center bg-light">+{{ group.list|length|add:"-12" }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <p class="text-muted small">Нет изображений</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Информация о модели -->
+<div class="card fade-in">
+    <div class="card-header bg-transparent">
+        <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Информация</h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <small class="text-muted d-block">ID модели</small>
+                <code class="small">{{ model.id }}</code>
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted d-block">Создана</small>
+                <span>{{ model.created_at|date:"d.m.Y H:i:s" }}</span>
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted d-block">Обновлена</small>
+                <span>{{ model.updated_at|date:"d.m.Y H:i:s" }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Polling для обновления статуса модели
+{% if model.status == 'training' or model.status == 'pending' %}
+const modelId = '{{ model.pk }}';
+const statusUrl = `{% url 'check_model_status' model.pk %}`;
+
+function checkStatus() {
+    fetch(statusUrl)
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'completed') {
+                // Обновляем страницу для показа метрик
+                location.reload();
+            } else if (data.status === 'failed') {
+                location.reload();
+            } else {
+                // Обновляем текст статуса
+                const badge = document.getElementById('statusBadge');
+                if (data.status === 'training') {
+                    badge.innerHTML = '<span class="training-animation">⏳</span> Обучение';
+                    badge.className = 'badge-status badge-training';
+                }
+                // Продолжаем polling
+                setTimeout(checkStatus, 3000);
+            }
+        })
+        .catch(err => {
+            console.error('Error checking status:', err);
+            setTimeout(checkStatus, 5000);
+        });
+}
+
+// Запускаем polling каждые 3 секунды
+setTimeout(checkStatus, 3000);
+{% endif %}
+</script>
+{% endblock %}
