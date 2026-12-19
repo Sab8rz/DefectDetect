@@ -13,7 +13,7 @@ BATCH_KEY = re.compile(r'^defective_images_(\d+)$')
 
 
 def dashboard(request):
-    """Главная страница - список всех моделей."""
+    """Главная страница - список всех моделей"""
     models_list = DetectionModel.objects.all()
     context = {
         'models': models_list,
@@ -25,7 +25,7 @@ def dashboard(request):
 
 
 def create_model(request):
-    """Создание модели: эталонные фото + пачки брака по типам дефектов."""
+    """Создание модели: эталонные фото + пачки брака по типам дефектов"""
     batch_errors = []
 
     if request.method == 'POST':
@@ -45,12 +45,12 @@ def create_model(request):
         batches.sort(key=lambda item: item[0])
 
         if not batches:
-            batch_errors.append('Добавьте хотя бы одну пачку бракованных изображений.')
+            batch_errors.append('Добавьте хотя бы одну пачку бракованных изображений')
 
         seen = set()
         for _, dtype, _files in batches:
             if dtype not in valid_types:
-                batch_errors.append('У каждой пачки должен быть выбран тип дефекта.')
+                batch_errors.append('У каждой пачки должен быть выбран тип дефекта')
             elif dtype in seen:
                 batch_errors.append('Тип «%s» указан больше одного раза.' % valid_types[dtype])
             seen.add(dtype)
@@ -75,7 +75,7 @@ def create_model(request):
                         )
 
             train_model.delay(str(detection_model.id))
-            messages.success(request, 'Модель «%s» создана. Обучение запущено.' % detection_model.name)
+            messages.success(request, 'Модель «%s» создана. Обучение запущено' % detection_model.name)
             return redirect('model_detail', pk=detection_model.id)
     else:
         form = DetectionModelForm()
@@ -90,7 +90,7 @@ def create_model(request):
 
 
 def model_detail(request, pk):
-    """Детальная страница модели."""
+    """Детальная страница модели"""
     model = get_object_or_404(DetectionModel, pk=pk)
     reference_images = model.images.filter(image_type='reference')
     defective_images = model.images.filter(image_type='defective')
@@ -116,10 +116,10 @@ def model_detail(request, pk):
 
 @require_http_methods(["POST"])
 def retrain_model(request, pk):
-    """Переобучение модели."""
+    """Переобучение модели"""
     model = get_object_or_404(DetectionModel, pk=pk)
     
-    # Сбрасываем метрики и статус
+    # сбрасываем метрики и статус
     model.status = 'pending'
     model.accuracy = None
     model.precision = None
@@ -129,15 +129,14 @@ def retrain_model(request, pk):
     model.training_duration = None
     model.save()
     
-    # Запускаем новое обучение
-    train_model.delay(str(model.id))
+    train_model.delay(str(model.id)) # запускаем новое обучение
     
-    messages.success(request, f'Переобучение модели "{model.name}" запущено.')
+    messages.success(request, f'Переобучение модели "{model.name}" запущено')
     return redirect('model_detail', pk=pk)
 
 
 def check_model_status(request, pk):
-    """API для проверки статуса модели (AJAX polling)."""
+    """API для проверки статуса модели"""
     model = get_object_or_404(DetectionModel, pk=pk)
     data = {
         'status': model.status,
@@ -153,16 +152,15 @@ def check_model_status(request, pk):
 
 
 def download_model(request, pk):
-    """Скачивание обученной модели."""
+    """Скачивание обученной модели"""
     model = get_object_or_404(DetectionModel, pk=pk, status='completed')
     
-    # В прототипе возвращаем заглушку
-    # В реальном приложении здесь будет файл обученной модели
+    # в прототипе возвращаем заглушку, в реальном приложении здесь будет файл обученной модели
     if model.model_file:
         return FileResponse(model.model_file.open(), as_attachment=True, 
                           filename=f'{model.name}_model.pkl')
     
-    # Создаём заглушку файла модели
+    # создаём заглушку файла модели
     from django.core.files.base import ContentFile
     import json
     
@@ -174,7 +172,7 @@ def download_model(request, pk):
         'f1_score': model.f1_score,
         'loss': model.loss,
         'training_duration': model.training_duration,
-        'note': 'Это прототип. В реальном приложении здесь будет файл модели (PyTorch/TensorFlow).'
+        'note': 'Это прототип. В реальном приложении здесь будет файл модели'
     }, ensure_ascii=False, indent=2)
     
     content = ContentFile(model_data.encode('utf-8'))
@@ -185,8 +183,8 @@ def download_model(request, pk):
 
 @require_http_methods(["DELETE", "POST"])
 def delete_model(request, pk):
-    """Удаление модели."""
+    """Удаление модели"""
     model = get_object_or_404(DetectionModel, pk=pk)
     model.delete()
-    messages.success(request, 'Модель удалена.')
+    messages.success(request, 'Модель удалена')
     return redirect('dashboard')

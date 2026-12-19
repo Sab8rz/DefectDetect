@@ -26,7 +26,6 @@
     </div>
 </div>
 
-<!-- Метрики модели -->
 {% if model.status == 'completed' %}
 <div class="card mb-4 fade-in">
     <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
@@ -110,12 +109,11 @@
     <div class="card-body text-center py-5">
         <i class="bi bi-exclamation-triangle text-danger" style="font-size: 3rem;"></i>
         <h5 class="mt-3">Ошибка обучения</h5>
-        <p class="text-muted">Произошла ошибка при обучении модели. Попробуйте переобучить.</p>
+        <p class="text-muted">Произошла ошибка при обучении модели. Попробуйте переобучить</p>
     </div>
 </div>
 {% endif %}
 
-<!-- Действия -->
 <div class="card mb-4 fade-in">
     <div class="card-header bg-transparent">
         <h5 class="mb-0"><i class="bi bi-gear me-2"></i>Действия</h5>
@@ -146,7 +144,6 @@
     </div>
 </div>
 
-<!-- Данные обучения -->
 <div class="card mb-4 fade-in">
     <div class="card-header bg-transparent">
         <h5 class="mb-0"><i class="bi bi-images me-2"></i>Данные обучения</h5>
@@ -193,7 +190,6 @@
     </div>
 </div>
 
-<!-- Информация о модели -->
 <div class="card fade-in">
     <div class="card-header bg-transparent">
         <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Информация</h5>
@@ -219,7 +215,6 @@
 
 {% block extra_js %}
 <script>
-// Polling для обновления статуса модели
 {% if model.status == 'training' or model.status == 'pending' %}
 const modelId = '{{ model.pk }}';
 const statusUrl = `{% url 'check_model_status' model.pk %}`;
@@ -229,18 +224,15 @@ function checkStatus() {
         .then(response => response.json())
         .then(data => {
             if (data.status === 'completed') {
-                // Обновляем страницу для показа метрик
                 location.reload();
             } else if (data.status === 'failed') {
                 location.reload();
             } else {
-                // Обновляем текст статуса
                 const badge = document.getElementById('statusBadge');
                 if (data.status === 'training') {
                     badge.innerHTML = '<span class="training-animation">⏳</span> Обучение';
                     badge.className = 'badge-status badge-training';
                 }
-                // Продолжаем polling
                 setTimeout(checkStatus, 3000);
             }
         })
@@ -250,7 +242,6 @@ function checkStatus() {
         });
 }
 
-// Запускаем polling каждые 3 секунды
 setTimeout(checkStatus, 3000);
 {% endif %}
 </script>

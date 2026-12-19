@@ -3,7 +3,7 @@ import uuid
 
 
 class DetectionModel(models.Model):
-    """Модель для хранения информации об обученной модели обнаружения дефектов."""
+    """Модель для хранения информации об обученной модели обнаружения дефектов"""
     
     STATUS_CHOICES = [
         ('pending', 'Ожидание'),
@@ -17,18 +17,13 @@ class DetectionModel(models.Model):
     description = models.TextField('Описание', blank=True, default='')
     status = models.CharField('Статус', max_length=20, choices=STATUS_CHOICES, default='pending')
     celery_task_id = models.CharField('ID задачи Celery', max_length=255, blank=True, default='')
-    
-    # Метрики модели
     accuracy = models.FloatField('Точность', null=True, blank=True)
     precision = models.FloatField('Precision', null=True, blank=True)
     recall = models.FloatField('Recall', null=True, blank=True)
     f1_score = models.FloatField('F1 Score', null=True, blank=True)
     loss = models.FloatField('Loss', null=True, blank=True)
     training_duration = models.IntegerField('Длительность обучения (сек)', null=True, blank=True)
-    
-    # Файл модели для скачивания
     model_file = models.FileField('Файл модели', upload_to='models/', null=True, blank=True)
-    
     created_at = models.DateTimeField('Создана', auto_now_add=True)
     updated_at = models.DateTimeField('Обновлена', auto_now=True)
     
@@ -52,7 +47,7 @@ DEFECT_TYPE_CHOICES = [
 
 
 class TrainingImage(models.Model):
-    """Изображения для обучения модели."""
+    """Изображения для обучения модели"""
     
     IMAGE_TYPE_CHOICES = [
         ('reference', 'Эталонная'),
