@@ -1,0 +1,47 @@
+{% extends 'detection/base.html' %}
+
+{% block title %}Вход — DefectDetect{% endblock %}
+
+{% block content %}
+<style>
+.lk-box{max-width:420px;margin:6vh auto 0;background:#fff;border:1px solid #ccd1d8;border-radius:2px}
+.lk-head{padding:.6rem 1rem;border-bottom:1px solid #ccd1d8;background:#f3f4f6;
+  font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.74rem;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;color:#16181c}
+.lk-body{padding:1.2rem 1rem 1.4rem}
+.lk-label{display:block;font-family:ui-monospace,Consolas,monospace;font-size:.68rem;
+  letter-spacing:.08em;text-transform:uppercase;color:#8b929c;margin-bottom:.25rem}
+.lk-body .form-control{border-radius:2px;border-color:#ccd1d8}
+.lk-body .form-control:focus{border-color:#1f4fd8;box-shadow:none}
+.lk-btn{width:100%;margin-top:1rem;padding:.65rem 1rem;border:1px solid #16181c;border-radius:2px;
+  background:#16181c;color:#fff;font-family:ui-monospace,Consolas,monospace;font-size:.78rem;
+  font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.lk-btn:hover{background:#000;color:#fff}
+.lk-note{margin-top:.9rem;font-size:.78rem;color:#8b929c}
+.lk-err{border:1px solid #a51f27;border-left:4px solid #a51f27;background:#fdf4f4;color:#a51f27;
+  padding:.5rem .7rem;font-size:.82rem;margin-bottom:.9rem;border-radius:2px}
+</style>
+
+<div class="lk-box fade-in">
+    <div class="lk-head">Личный кабинет / вход</div>
+    <div class="lk-body">
+        {% if form.non_field_errors %}
+        <div class="lk-err">Неверный логин или пароль.</div>
+        {% endif %}
+        <form method="post" action="{% url 'login' %}">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="lk-label" for="id_username">Логин</label>
+                <input type="text" name="username" id="id_username" class="form-control" required autofocus autocomplete="username">
+            </div>
+            <div class="mb-0">
+                <label class="lk-label" for="id_password">Пароль</label>
+                <input type="password" name="password" id="id_password" class="form-control" required autocomplete="current-password">
+            </div>
+            <input type="hidden" name="next" value="{{ next }}">
+            <button type="submit" class="lk-btn">Войти</button>
+        </form>
+        <p class="lk-note mb-0">Регистрации нет. Логин и пароль выдаются после оплаты доступа</p>
+    </div>
+</div>
+{% endblock %}

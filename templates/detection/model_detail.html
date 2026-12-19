@@ -88,19 +88,29 @@
     </div>
 </div>
 {% elif model.status == 'training' or model.status == 'pending' %}
+{% elif model.status == 'training' or model.status == 'pending' %}
 <div class="card mb-4 fade-in">
-    <div class="card-body text-center py-5">
-        <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
-        <h5 id="trainingStatus">
-            {% if model.status == 'training' %}
-            Модель обучается...
-            {% else %}
-            Ожидание в очереди...
-            {% endif %}
-        </h5>
-        <p class="text-muted">Вы можете перейти на другие страницы — обучение продолжается в фоне</p>
-        <a href="{% url 'dashboard' %}" class="btn btn-outline-primary">
-            <i class="bi bi-arrow-left me-1"></i> Вернуться к списку моделей
+    <div class="card-body py-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0" id="trainingStatus">
+                {% if model.status == 'training' %}Идёт обучение{% else %}Ожидание в очереди{% endif %}
+            </h5>
+            <span class="badge-status badge-training" id="elapsedBadge">0 сек</span>
+        </div>
+        <div class="progress" style="height:10px;border-radius:2px;">
+            <div class="progress-bar bg-primary" id="progressBar" role="progressbar"
+                 style="width: {{ model.progress }}%;"
+                 aria-valuenow="{{ model.progress }}" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+        <div class="d-flex justify-content-between mt-2">
+            <small class="text-muted" id="stageText">Подготовка данных</small>
+            <small class="text-muted"><span id="progressPct">{{ model.progress }}</span>%</small>
+        </div>
+        <p class="text-muted small mt-3 mb-2">
+            Можно закрыть страницу или создать другую модель — обучение продолжится в фоне
+        </p>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> К списку моделей
         </a>
     </div>
 </div>
@@ -141,6 +151,11 @@
                 </button>
             </form>
         </div>
+        {% if model.model_file %}
+        <small class="text-muted d-block mt-2" style="font-family:ui-monospace,Consolas,monospace;font-size:.75rem;">
+            Артефакт: {{ model.model_file.name|cut:"models/" }} · {{ model.model_file.size|filesizeformat }}
+        </small>
+        {% endif %}
     </div>
 </div>
 
@@ -216,33 +231,49 @@
 {% block extra_js %}
 <script>
 {% if model.status == 'training' or model.status == 'pending' %}
-const modelId = '{{ model.pk }}';
-const statusUrl = `{% url 'check_model_status' model.pk %}`;
+(function () {
+    const statusUrl = '{% url "check_model_status" model.pk %}';
+    const bar = document.getElementById('progressBar');
+    const pct = document.getElementById('progressPct');
+    const elapsedBadge = document.getElementById('elapsedBadge');
+    const stage = document.getElementById('stageText');
+    const title = document.getElementById('trainingStatus');
+    const badge = document.getElementById('statusBadge');
 
-function checkStatus() {
-    fetch(statusUrl)
-        .then(response => response.json())
-        .then(data => {
-            if (data.status === 'completed') {
-                location.reload();
-            } else if (data.status === 'failed') {
-                location.reload();
-            } else {
-                const badge = document.getElementById('statusBadge');
-                if (data.status === 'training') {
-                    badge.innerHTML = '<span class="training-animation">⏳</span> Обучение';
+    function fmt(s) {
+        const m = Math.floor(s / 60), r = s % 60;
+        return m > 0 ? m + ' мин ' + r + ' сек' : r + ' сек';
+    }
+    function stageName(p) {
+        if (p < 25) return 'Загрузка и аугментация данных';
+        if (p < 70) return 'Обучение эпох';
+        if (p < 95) return 'Валидация на отложенной выборке';
+        return 'Сохранение артефакта модели';
+    }
+    function tick() {
+        fetch(statusUrl)
+            .then(r => r.json())
+            .then(d => {
+                if (d.status === 'completed' || d.status === 'failed') { location.reload(); return; }
+                bar.style.width = d.progress + '%';
+                bar.setAttribute('aria-valuenow', d.progress);
+                pct.textContent = d.progress;
+                elapsedBadge.textContent = fmt(d.elapsed || 0);
+                if (d.status === 'training') {
+                    title.textContent = 'Идёт обучение';
+                    stage.textContent = stageName(d.progress);
                     badge.className = 'badge-status badge-training';
+                    badge.innerHTML = '<span class="training-animation">⏳</span> Обучение';
+                } else {
+                    title.textContent = 'Ожидание в очереди';
+                    stage.textContent = 'Задача в очереди Celery';
                 }
-                setTimeout(checkStatus, 3000);
-            }
-        })
-        .catch(err => {
-            console.error('Error checking status:', err);
-            setTimeout(checkStatus, 5000);
-        });
-}
-
-setTimeout(checkStatus, 3000);
+                setTimeout(tick, 1000);
+            })
+            .catch(() => setTimeout(tick, 3000));
+    }
+    tick();
+})();
 {% endif %}
 </script>
 {% endblock %}

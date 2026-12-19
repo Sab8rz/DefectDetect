@@ -17,6 +17,8 @@ class DetectionModel(models.Model):
     description = models.TextField('Описание', blank=True, default='')
     status = models.CharField('Статус', max_length=20, choices=STATUS_CHOICES, default='pending')
     celery_task_id = models.CharField('ID задачи Celery', max_length=255, blank=True, default='')
+    progress = models.PositiveSmallIntegerField('Прогресс обучения, %', default=0)
+    started_at = models.DateTimeField('Начало обучения', null=True, blank=True)
     accuracy = models.FloatField('Точность', null=True, blank=True)
     precision = models.FloatField('Precision', null=True, blank=True)
     recall = models.FloatField('Recall', null=True, blank=True)

@@ -5,6 +5,8 @@ from django.views.decorators.http import require_http_methods
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
 from .models import DetectionModel, TrainingImage, DEFECT_TYPE_CHOICES
 from .forms import DetectionModelForm, ImageUploadForm
 from .tasks import train_model
@@ -12,6 +14,7 @@ from .tasks import train_model
 BATCH_KEY = re.compile(r'^defective_images_(\d+)$')
 
 
+@login_required
 def dashboard(request):
     """Главная страница - список всех моделей"""
     models_list = DetectionModel.objects.all()
@@ -24,6 +27,7 @@ def dashboard(request):
     return render(request, 'detection/dashboard.html', context)
 
 
+@login_required
 def create_model(request):
     """Создание модели: эталонные фото + пачки брака по типам дефектов"""
     batch_errors = []
@@ -89,12 +93,13 @@ def create_model(request):
     })
 
 
+@login_required
 def model_detail(request, pk):
     """Детальная страница модели"""
     model = get_object_or_404(DetectionModel, pk=pk)
     reference_images = model.images.filter(image_type='reference')
     defective_images = model.images.filter(image_type='defective')
-    labels = dict(TrainingImage.DEFECT_TYPE_CHOICES)
+    labels = dict(DEFECT_TYPE_CHOICES)
     defect_stats = [
         {'label': labels.get(row['defect_type']) or 'Не указан', 'count': row['count']}
         for row in defective_images.values('defect_type')
@@ -114,6 +119,7 @@ def model_detail(request, pk):
     return render(request, 'detection/model_detail.html', context)
 
 
+@login_required
 @require_http_methods(["POST"])
 def retrain_model(request, pk):
     """Переобучение модели"""
@@ -127,6 +133,10 @@ def retrain_model(request, pk):
     model.f1_score = None
     model.loss = None
     model.training_duration = None
+    model.progress = 0
+    model.started_at = None
+    if model.model_file:
+        model.model_file.delete(save=False)
     model.save()
     
     train_model.delay(str(model.id)) # запускаем новое обучение
@@ -135,52 +145,44 @@ def retrain_model(request, pk):
     return redirect('model_detail', pk=pk)
 
 
+@login_required
 def check_model_status(request, pk):
     """API для проверки статуса модели"""
     model = get_object_or_404(DetectionModel, pk=pk)
-    data = {
+    elapsed = None
+    if model.started_at and model.status in ('pending', 'training'):
+        elapsed = max(0, int((timezone.now() - model.started_at).total_seconds()))
+    return JsonResponse({
         'status': model.status,
         'status_display': model.get_status_display(),
+        'progress': model.progress,
+        'elapsed': elapsed,
         'accuracy': model.accuracy,
         'precision': model.precision,
         'recall': model.recall,
         'f1_score': model.f1_score,
         'loss': model.loss,
         'training_duration': model.training_duration,
-    }
-    return JsonResponse(data)
+    })
 
 
+@login_required
 def download_model(request, pk):
     """Скачивание обученной модели"""
     model = get_object_or_404(DetectionModel, pk=pk, status='completed')
-    
-    # в прототипе возвращаем заглушку, в реальном приложении здесь будет файл обученной модели
-    if model.model_file:
-        return FileResponse(model.model_file.open(), as_attachment=True, 
-                          filename=f'{model.name}_model.pkl')
-    
-    # создаём заглушку файла модели
-    from django.core.files.base import ContentFile
-    import json
-    
-    model_data = json.dumps({
-        'model_name': model.name,
-        'accuracy': model.accuracy,
-        'precision': model.precision,
-        'recall': model.recall,
-        'f1_score': model.f1_score,
-        'loss': model.loss,
-        'training_duration': model.training_duration,
-        'note': 'Это прототип. В реальном приложении здесь будет файл модели'
-    }, ensure_ascii=False, indent=2)
-    
-    content = ContentFile(model_data.encode('utf-8'))
-    return FileResponse(content, as_attachment=True, 
-                       filename=f'{model.name}_model.json',
-                       content_type='application/json')
+    if not model.model_file:
+        messages.error(request, 'Файл модели ещё не сформирован.')
+        return redirect('model_detail', pk=pk)
+    safe = re.sub(r'[^\w.\-]+', '_', model.name)
+    return FileResponse(
+        model.model_file.open('rb'),
+        as_attachment=True,
+        filename='%s.pkl' % safe,
+        content_type='application/octet-stream',
+    )
 
 
+@login_required
 @require_http_methods(["DELETE", "POST"])
 def delete_model(request, pk):
     """Удаление модели"""
