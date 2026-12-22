@@ -37,7 +37,10 @@
 <div class="card mb-4 fade-in">
     <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
         <h5 class="mb-0"><i class="bi bi-graph-up me-2"></i>Метрики модели</h5>
-        <small class="text-muted">Обучение заняло {{ model.training_duration }} сек.</small>
+        <small class="text-muted">
+            {% if model.best_model_name %}Алгоритм: {{ model.best_model_name }} · {% endif %}
+            Обучение заняло {{ model.training_duration }} сек.
+        </small>
     </div>
     <div class="card-body">
         <div class="row g-3">
@@ -93,15 +96,6 @@
         <div class="row g-3 mt-2">
             <div class="col-md-6">
                 <div class="metric-card">
-                    <div class="metric-value" style="font-size: 1.5rem;">{{ model.loss|floatformat:4 }}</div>
-                    <div class="metric-label">Loss
-                        <i class="bi bi-question-circle metric-help" data-bs-toggle="tooltip"
-                           data-bs-title="Ошибка модели на проверочной выборке. Чем ниже значение, тем лучше; ближе к 0 — тем увереннее модель."></i>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="metric-card">
                     <div class="metric-value" style="font-size: 1.5rem;">{{ model.training_duration }} сек</div>
                     <div class="metric-label">Время обучения
                         <i class="bi bi-question-circle metric-help" data-bs-toggle="tooltip"
@@ -110,9 +104,29 @@
                 </div>
             </div>
         </div>
+        {% if model.candidate_metrics %}
+        <div class="table-responsive mt-3">
+            <table class="table table-sm align-middle mb-1">
+                <thead>
+                    <tr><th>Алгоритм</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+                </thead>
+                <tbody>
+                    {% for name, m in model.candidate_metrics.items %}
+                    <tr{% if name == model.best_model_name %} class="table-primary"{% endif %}>
+                        <td>{{ name }}</td>
+                        <td>{{ m.accuracy|floatformat:4 }}</td>
+                        <td>{{ m.precision|floatformat:4 }}</td>
+                        <td>{{ m.recall|floatformat:4 }}</td>
+                        <td>{{ m.f1|floatformat:4 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <small class="text-muted">{{ model.metrics_note }}</small>
+        </div>
+        {% endif %}
     </div>
 </div>
-{% elif model.status == 'training' or model.status == 'pending' %}
 {% elif model.status == 'training' or model.status == 'pending' %}
 <div class="card mb-4 fade-in">
     <div class="card-body py-4">
@@ -132,7 +146,7 @@
             <small class="text-muted"><span id="progressPct">{{ model.progress }}</span>%</small>
         </div>
         <p class="text-muted small mt-3 mb-2">
-            Можно закрыть страницу или создать другую модель — обучение продолжится в фоне
+            Можно закрыть страницу или создать другую модель — обучение продолжится в фоне.
         </p>
         <a href="{% url 'dashboard' %}" class="btn btn-outline-primary btn-sm">
             <i class="bi bi-arrow-left me-1"></i> К списку моделей
@@ -144,7 +158,7 @@
     <div class="card-body text-center py-5">
         <i class="bi bi-exclamation-triangle text-danger" style="font-size: 3rem;"></i>
         <h5 class="mt-3">Ошибка обучения</h5>
-        <p class="text-muted">Произошла ошибка при обучении модели. Попробуйте переобучить</p>
+        <p class="text-muted">Произошла ошибка при обучении модели. Попробуйте переобучить.</p>
     </div>
 </div>
 {% endif %}
@@ -160,21 +174,15 @@
                 <i class="bi bi-download me-1"></i> Скачать модель
             </a>
             {% endif %}
-            
             <form method="post" action="{% url 'retrain_model' model.pk %}" class="d-inline">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-outline-primary">
                     <i class="bi bi-arrow-repeat me-1"></i> Переобучить модель
                 </button>
             </form>
-            
-            <form method="post" action="{% url 'delete_model' model.pk %}" class="d-inline" 
-                  onsubmit="return confirm('Вы уверены, что хотите удалить модель?')">
-                {% csrf_token %}
-                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
-                    <i class="bi bi-trash me-1"></i> Удалить
-                </button>
-            </form>
+            <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
+                <i class="bi bi-trash me-1"></i> Удалить
+            </button>
         </div>
         {% if model.model_file %}
         <small class="text-muted d-block mt-2" style="font-family:ui-monospace,Consolas,monospace;font-size:.75rem;">
@@ -183,6 +191,21 @@
         {% endif %}
     </div>
 </div>
+
+{% if model.status == 'completed' and model.model_file %}
+<div class="card mb-4 fade-in">
+    <div class="card-header bg-transparent">
+        <h5 class="mb-0"><i class="bi bi-search me-2"></i>Проверка детали</h5>
+    </div>
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="file" id="checkFile" class="form-control" style="max-width:340px;" accept="image/*">
+            <button type="button" class="btn btn-primary" id="checkBtn">Проверить</button>
+        </div>
+        <div id="checkResult" class="mt-3" hidden></div>
+    </div>
+</div>
+{% endif %}
 
 <div class="card mb-4 fade-in">
     <div class="card-header bg-transparent">
@@ -207,21 +230,15 @@
             </div>
             <div class="col-md-6">
                 <h6 class="text-danger"><i class="bi bi-x-circle me-1"></i>Бракованные детали ({{ defective_count }})</h6>
-                {% regroup defective_images by defect_type as by_type %}
-                {% if by_type %}
-                {% for group in by_type %}
-                <div class="mt-2">
-                    <small class="fw-semibold">{% with type=group.grouper %}{% for v, l in defect_types %}{% if v == type %}{{ l }}{% endif %}{% endfor %}{% endwith %}{% if not group.grouper %}Не указан{% endif %}</small>
-                    <div class="image-grid mt-1">
-                        {% for img in group.list|slice:":12" %}
-                        <img src="{{ img.image.url }}" class="image-preview" title="{{ img.filename }}">
-                        {% endfor %}
-                        {% if group.list|length > 12 %}
-                        <div class="image-preview d-flex align-items-center justify-content-center bg-light">+{{ group.list|length|add:"-12" }}</div>
-                        {% endif %}
-                    </div>
+                {% if defective_images %}
+                <div class="image-grid mt-2">
+                    {% for img in defective_images|slice:":12" %}
+                    <img src="{{ img.image.url }}" class="image-preview" title="{{ img.filename }}">
+                    {% endfor %}
                 </div>
-                {% endfor %}
+                {% if defective_count > 12 %}
+                <small class="text-muted mt-2 d-block">...и ещё {{ defective_count|add:"-12" }} изображений</small>
+                {% endif %}
                 {% else %}
                 <p class="text-muted small">Нет изображений</p>
                 {% endif %}
@@ -251,6 +268,7 @@
         </div>
     </div>
 </div>
+
 <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border-radius:2px;border:1px solid #ccd1d8;">
@@ -296,9 +314,10 @@
         return m > 0 ? m + ' мин ' + r + ' сек' : r + ' сек';
     }
     function stageName(p) {
-        if (p < 25) return 'Загрузка и аугментация данных';
-        if (p < 70) return 'Обучение эпох';
-        if (p < 95) return 'Валидация на отложенной выборке';
+        if (p < 5) return 'Загрузка изображений';
+        if (p < 40) return 'Извлечение признаков: эталонные фото';
+        if (p < 75) return 'Извлечение признаков: бракованные фото';
+        if (p < 95) return 'Обучение и выбор алгоритма';
         return 'Сохранение артефакта модели';
     }
     function tick() {
@@ -326,5 +345,55 @@
     tick();
 })();
 {% endif %}
+(function () {
+    const btn = document.getElementById('checkBtn');
+    if (!btn) return;
+    const fileInput = document.getElementById('checkFile');
+    const box = document.getElementById('checkResult');
+    const resultUrl = '/check-result/';
+
+    function csrf() {
+        const m = document.cookie.match(/csrftoken=([^;]+)/);
+        return m ? m[1] : '';
+    }
+    function show(html) { box.hidden = false; box.innerHTML = html; }
+
+    btn.addEventListener('click', function () {
+        if (!fileInput.files.length) { show('<span class="text-danger">Выберите фото детали.</span>'); return; }
+        const fd = new FormData();
+        fd.append('image', fileInput.files[0]);
+        btn.disabled = true;
+        show('<span class="spinner-border spinner-border-sm me-2"></span>Анализ...');
+        fetch('{% url "check_image" model.pk %}', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrf() },
+            body: fd
+        })
+        .then(r => r.json())
+        .then(d => {
+            if (!d.task_id) { show('<span class="text-danger">' + (d.error || 'Ошибка') + '</span>'); btn.disabled = false; return; }
+            poll(d.task_id);
+        })
+        .catch(() => { show('<span class="text-danger">Ошибка сети</span>'); btn.disabled = false; });
+    });
+
+    function poll(taskId) {
+        fetch(resultUrl + taskId + '/')
+            .then(r => r.json())
+            .then(d => {
+                if (d.status === 'pending') { setTimeout(() => poll(taskId), 1000); return; }
+                btn.disabled = false;
+                if (d.status === 'done') {
+                    const bad = d.label === 'defective';
+                    const conf = d.confidence != null ? ' · уверенность ' + Math.round(d.confidence * 100) + '%' : '';
+                    show('<span class="badge-status ' + (bad ? 'badge-failed' : 'badge-completed') + '">' +
+                         (bad ? 'Брак' : 'Эталон (норма)') + '</span><span class="text-muted ms-2">' + conf + '</span>');
+                } else {
+                    show('<span class="text-danger">Ошибка: ' + (d.error || 'неизвестно') + '</span>');
+                }
+            })
+            .catch(() => setTimeout(() => poll(taskId), 2000));
+    }
+})();
 </script>
 {% endblock %}

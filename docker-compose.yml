@@ -38,6 +38,7 @@ services:
     volumes:
       - media_data:/app/media
       - static_data:/app/staticfiles
+      - torch_cache:/root/.cache/torch
     ports:
       - "8000:8000"
     environment:
@@ -60,31 +61,10 @@ services:
 
   celery_worker:
     build: .
-    command: celery -A defect_detection worker -l info --concurrency=2
+    command: celery -A defect_detection worker -l info --concurrency=1
     volumes:
       - media_data:/app/media
-    environment:
-      - DJANGO_SECRET_KEY=change-this-in-production-super-secret-key-12345
-      - DJANGO_DEBUG=True
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - DB_ENGINE=django.db.backends.postgresql
-      - DB_NAME=defect_detection
-      - DB_USER=django
-      - DB_PASSWORD=django_secret_password
-      - DB_HOST=db
-      - DB_PORT=5432
-    depends_on:
-      redis:
-        condition: service_healthy
-      db:
-        condition: service_healthy
-    restart: unless-stopped
-
-  celery_beat:
-    build: .
-    command: celery -A defect_detection beat -l info
-    volumes:
-      - media_data:/app/media
+      - torch_cache:/root/.cache/torch
     environment:
       - DJANGO_SECRET_KEY=change-this-in-production-super-secret-key-12345
       - DJANGO_DEBUG=True
@@ -119,3 +99,4 @@ volumes:
   postgres_data:
   media_data:
   static_data:
+  torch_cache:

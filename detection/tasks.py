@@ -1,37 +1,16 @@
 import pickle
-import random
 import time
 
 from celery import shared_task
 from django.core.files.base import ContentFile
-from django.db.models import Count
 from django.utils import timezone
 
 from .models import DetectionModel
+from . import ml
 
 
-def _fake_artifact(model, metrics):
-    stats = list(model.images.filter(image_type='defective')
-                 .values('defect_type').annotate(n=Count('id')))
-    payload = {
-        'format': 'defectdetect-pickle',
-        'version': 1,
-        'model_id': str(model.id),
-        'model_name': model.name,
-        'task': 'binary_anomaly_detection',
-        'input': {'shape': [224, 224, 3], 'dtype': 'float32', 'normalize': True},
-        'classes': ['reference'] + [r['defect_type'] or 'unspecified' for r in stats],
-        'dataset': {
-            'reference': model.images.filter(image_type='reference').count(),
-            'defective': model.images.filter(image_type='defective').count(),
-            'by_type': {(r['defect_type'] or 'unspecified'): r['n'] for r in stats},
-        },
-        'metrics': metrics,
-        'threshold': 0.5,
-        'weights': [round(random.uniform(-1, 1), 6) for _ in range(4096)],
-        'created_at': timezone.now().isoformat(),
-    }
-    return pickle.dumps(payload, protocol=4)
+def _set_progress(model_id, value):
+    DetectionModel.objects.filter(pk=model_id).update(progress=min(99, int(value)))
 
 
 @shared_task(bind=True)
@@ -41,7 +20,6 @@ def train_model(self, model_id):
     except DetectionModel.DoesNotExist:
         return {'status': 'error', 'message': 'Model not found'}
 
-    total = random.randint(20, 60)
     start = time.time()
     DetectionModel.objects.filter(pk=model.pk).update(
         status='training', progress=0, started_at=timezone.now(),
@@ -49,22 +27,21 @@ def train_model(self, model_id):
     )
 
     try:
-        for step in range(1, total + 1):
-            time.sleep(1)
-            DetectionModel.objects.filter(pk=model.pk).update(
-                progress=min(99, int(step * 100 / total))
-            )
+        ref_paths = [i.image.path for i in model.images.filter(image_type='reference')]
+        def_paths = [i.image.path for i in model.images.filter(image_type='defective')]
+        if not ref_paths or not def_paths:
+            raise ValueError('Нет изображений для обучения')
+        _set_progress(model.pk, 5)
 
-        precision = round(random.uniform(0.83, 0.97), 4)
-        recall = round(random.uniform(0.82, 0.96), 4)
-        metrics = {
-            'accuracy': round(random.uniform(0.85, 0.98), 4),
-            'precision': precision,
-            'recall': recall,
-            'f1_score': round(2 * precision * recall / (precision + recall), 4),
-            'loss': round(random.uniform(0.01, 0.15), 4),
-        }
-        duration = int(time.time() - start)
+        X_ref = ml.extract_features(ref_paths, lambda f: _set_progress(model.pk, 5 + 35 * f))
+        X_def = ml.extract_features(def_paths, lambda f: _set_progress(model.pk, 40 + 35 * f))
+
+        import numpy as np
+        X = np.vstack([X_ref, X_def])
+        y = np.array([0] * len(ref_paths) + [1] * len(def_paths))
+
+        artifact, table, note = ml.train_and_select(X, y)
+        _set_progress(model.pk, 95)
 
         model.refresh_from_db()
         if model.model_file:
@@ -72,16 +49,36 @@ def train_model(self, model_id):
         safe = ''.join(c if c.isalnum() or c in '-_' else '_' for c in model.name)
         model.model_file.save(
             '%s_%s.pkl' % (safe, model.pk.hex[:8]),
-            ContentFile(_fake_artifact(model, metrics)),
+            ContentFile(pickle.dumps(artifact, protocol=4)),
             save=False,
         )
         model.status = 'completed'
         model.progress = 100
-        model.training_duration = duration
-        for key, value in metrics.items():
-            setattr(model, key, value)
+        model.training_duration = int(time.time() - start)
+        model.best_model_name = artifact['model_name']
+        model.candidate_metrics = table
+        model.metrics_note = note
+        for key, value in artifact['metrics'].items():
+            setattr(model, key if key != 'f1' else 'f1_score', value)
         model.save()
-        return {'model_id': str(model_id), 'status': 'completed', **metrics}
+        return {'model_id': str(model_id), 'status': 'completed', **artifact['metrics']}
     except Exception as exc:
         DetectionModel.objects.filter(pk=model.pk).update(status='failed', progress=0)
         return {'status': 'error', 'message': str(exc)}
+
+
+@shared_task(bind=True)
+def predict_image(self, model_id, image_path):
+    try:
+        model = DetectionModel.objects.get(id=model_id)
+        with model.model_file.open('rb') as f:
+            artifact = pickle.load(f)
+        return ml.predict_path(artifact, image_path)
+    except Exception as exc:
+        return {'error': str(exc)}
+    finally:
+        import os
+        try:
+            os.remove(image_path)
+        except OSError:
+            pass

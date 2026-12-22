@@ -9,4 +9,6 @@ urlpatterns = [
     path('model/<uuid:pk>/status/', views.check_model_status, name='check_model_status'),
     path('model/<uuid:pk>/download/', views.download_model, name='download_model'),
     path('model/<uuid:pk>/delete/', views.delete_model, name='delete_model'),
+    path('model/<uuid:pk>/check/', views.check_image, name='check_image'),
+    path('check-result/<str:task_id>/', views.check_result, name='check_result'),
 ]
