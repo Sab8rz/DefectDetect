@@ -68,17 +68,23 @@ def train_model(self, model_id):
 
 
 @shared_task(bind=True)
-def predict_image(self, model_id, image_path):
+def predict_images(self, model_id, image_paths):
     try:
         model = DetectionModel.objects.get(id=model_id)
         with model.model_file.open('rb') as f:
             artifact = pickle.load(f)
-        return ml.predict_path(artifact, image_path)
+        results = []
+        for path in image_paths:
+            pred = ml.predict_path(artifact, path)
+            results.append({
+                'filename': os.path.basename(path),
+                'label': pred['label'],
+                'confidence': pred['confidence'],
+            })
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        return results
     except Exception as exc:
         return {'error': str(exc)}
-    finally:
-        import os
-        try:
-            os.remove(image_path)
-        except OSError:
-            pass

@@ -1,10 +1,9 @@
 from django.db import models
+from django.conf import settings
 import uuid
 
 
 class DetectionModel(models.Model):
-    """Модель для хранения информации об обученной модели обнаружения дефектов"""
-    
     STATUS_CHOICES = [
         ('pending', 'Ожидание'),
         ('training', 'Обучение'),

@@ -14,7 +14,7 @@ from django.views.decorators.http import require_http_methods
 
 from .models import DetectionModel, TrainingImage
 from .forms import DetectionModelForm, ImageUploadForm
-from .tasks import train_model, predict_image
+from .tasks import train_model, predict_images
 
 
 @login_required
@@ -124,16 +124,21 @@ def check_image(request, pk):
     model = get_object_or_404(DetectionModel, pk=pk, status='completed')
     if not model.model_file:
         return JsonResponse({'error': 'Модель ещё не обучена'}, status=400)
-    img = request.FILES.get('image')
-    if not img:
-        return JsonResponse({'error': 'Файл не передан'}, status=400)
+    files = request.FILES.getlist('images')
+    if not files:
+        return JsonResponse({'error': 'Файлы не переданы'}, status=400)
+    if len(files) > 300:
+        return JsonResponse({'error': 'Максимум 300 файлов'}, status=400)
     tmp_dir = os.path.join(settings.MEDIA_ROOT, 'checks')
     os.makedirs(tmp_dir, exist_ok=True)
-    tmp_path = os.path.join(tmp_dir, '%s_%s' % (uuid.uuid4().hex, img.name))
-    with open(tmp_path, 'wb') as f:
-        for chunk in img.chunks():
-            f.write(chunk)
-    task = predict_image.delay(str(model.pk), tmp_path)
+    paths = []
+    for img in files:
+        tmp_path = os.path.join(tmp_dir, '%s_%s' % (uuid.uuid4().hex, img.name))
+        with open(tmp_path, 'wb') as f:
+            for chunk in img.chunks():
+                f.write(chunk)
+        paths.append(tmp_path)
+    task = predict_images.delay(str(model.pk), paths)
     return JsonResponse({'task_id': task.id})
 
 
@@ -143,8 +148,10 @@ def check_result(request, task_id):
     if not res.ready():
         return JsonResponse({'status': 'pending'})
     result = res.result
-    if isinstance(result, dict) and 'error' not in result:
-        return JsonResponse({'status': 'done', **result})
+    if isinstance(result, list):
+        return JsonResponse({'status': 'done', 'results': result})
+    if isinstance(result, dict) and 'error' in result:
+        return JsonResponse({'status': 'failed', 'error': result['error']})
     return JsonResponse({'status': 'failed', 'error': str(result)})
 
 
