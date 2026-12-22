@@ -2,6 +2,13 @@
 
 {% block title %}{{ model.name }} — DefectDetect{% endblock %}
 
+{% block extra_css %}
+<style>
+.metric-help{color:var(--text-secondary);cursor:help;font-size:.8rem;vertical-align:middle}
+.tooltip-inner{text-align:left;max-width:260px}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="mb-4 fade-in">
     <nav aria-label="breadcrumb">
@@ -19,7 +26,7 @@
         </div>
         <span class="badge-status badge-{{ model.status }}" id="statusBadge">
             {% if model.status == 'training' %}
-            <span class="training-animation">⏳</span>
+            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
             {% endif %}
             {{ model.get_status_display }}
         </span>
@@ -36,8 +43,11 @@
         <div class="row g-3">
             <div class="col-6 col-md-3">
                 <div class="metric-card">
-                    <div class="metric-value" id="metricAccuracy">{{ model.accuracy|floatformat:4 }}</div>
-                    <div class="metric-label">Accuracy (Точность)</div>
+                    <div class="metric-value">{{ model.accuracy|floatformat:4 }}</div>
+                    <div class="metric-label">Accuracy
+                        <i class="bi bi-question-circle metric-help" data-bs-toggle="tooltip"
+                           data-bs-title="Доля верных ответов модели на всех проверочных изображениях: и эталонных, и бракованных."></i>
+                    </div>
                     <div class="progress mt-2" style="height: 4px;">
                         <div class="progress-bar bg-primary" style="width: {{ model.accuracy|floatformat:0 }}%"></div>
                     </div>
@@ -45,28 +55,37 @@
             </div>
             <div class="col-6 col-md-3">
                 <div class="metric-card">
-                    <div class="metric-value" id="metricPrecision" style="color: var(--success);">{{ model.precision|floatformat:4 }}</div>
-                    <div class="metric-label">Precision</div>
+                    <div class="metric-value">{{ model.precision|floatformat:4 }}</div>
+                    <div class="metric-label">Precision
+                        <i class="bi bi-question-circle metric-help" data-bs-toggle="tooltip"
+                           data-bs-title="Доля действительно бракованных среди тех деталей, которые модель отметила как брак. Мало ложных тревог — высокое значение."></i>
+                    </div>
                     <div class="progress mt-2" style="height: 4px;">
-                        <div class="progress-bar bg-success" style="width: {{ model.precision|floatformat:0 }}%"></div>
+                        <div class="progress-bar bg-primary" style="width: {{ model.precision|floatformat:0 }}%"></div>
                     </div>
                 </div>
             </div>
             <div class="col-6 col-md-3">
                 <div class="metric-card">
-                    <div class="metric-value" id="metricRecall" style="color: var(--warning);">{{ model.recall|floatformat:4 }}</div>
-                    <div class="metric-label">Recall</div>
+                    <div class="metric-value">{{ model.recall|floatformat:4 }}</div>
+                    <div class="metric-label">Recall
+                        <i class="bi bi-question-circle metric-help" data-bs-toggle="tooltip"
+                           data-bs-title="Доля найденного брака от всего фактического брака. Мало пропущенных дефектов — высокое значение."></i>
+                    </div>
                     <div class="progress mt-2" style="height: 4px;">
-                        <div class="progress-bar bg-warning" style="width: {{ model.recall|floatformat:0 }}%"></div>
+                        <div class="progress-bar bg-primary" style="width: {{ model.recall|floatformat:0 }}%"></div>
                     </div>
                 </div>
             </div>
             <div class="col-6 col-md-3">
                 <div class="metric-card">
-                    <div class="metric-value" id="metricF1" style="color: #8b5cf6;">{{ model.f1_score|floatformat:4 }}</div>
-                    <div class="metric-label">F1 Score</div>
+                    <div class="metric-value">{{ model.f1_score|floatformat:4 }}</div>
+                    <div class="metric-label">F1 Score
+                        <i class="bi bi-question-circle metric-help" data-bs-toggle="tooltip"
+                           data-bs-title="Среднее гармоническое precision и recall: одна цифра, описывающая баланс между пропуском брака и ложными тревогами."></i>
+                    </div>
                     <div class="progress mt-2" style="height: 4px;">
-                        <div class="progress-bar" style="width: {{ model.f1_score|floatformat:0 }}%; background-color: #8b5cf6;"></div>
+                        <div class="progress-bar bg-primary" style="width: {{ model.f1_score|floatformat:0 }}%"></div>
                     </div>
                 </div>
             </div>
@@ -74,14 +93,20 @@
         <div class="row g-3 mt-2">
             <div class="col-md-6">
                 <div class="metric-card">
-                    <div class="metric-value" id="metricLoss" style="color: var(--danger); font-size: 1.5rem;">{{ model.loss|floatformat:4 }}</div>
-                    <div class="metric-label">Loss (Потери)</div>
+                    <div class="metric-value" style="font-size: 1.5rem;">{{ model.loss|floatformat:4 }}</div>
+                    <div class="metric-label">Loss
+                        <i class="bi bi-question-circle metric-help" data-bs-toggle="tooltip"
+                           data-bs-title="Ошибка модели на проверочной выборке. Чем ниже значение, тем лучше; ближе к 0 — тем увереннее модель."></i>
+                    </div>
                 </div>
             </div>
             <div class="col-md-6">
                 <div class="metric-card">
-                    <div class="metric-value" id="metricDuration" style="color: var(--text-secondary); font-size: 1.5rem;">{{ model.training_duration }} сек</div>
-                    <div class="metric-label">Время обучения</div>
+                    <div class="metric-value" style="font-size: 1.5rem;">{{ model.training_duration }} сек</div>
+                    <div class="metric-label">Время обучения
+                        <i class="bi bi-question-circle metric-help" data-bs-toggle="tooltip"
+                           data-bs-title="Сколько секунд заняло обучение модели на загруженных данных."></i>
+                    </div>
                 </div>
             </div>
         </div>
@@ -146,7 +171,7 @@
             <form method="post" action="{% url 'delete_model' model.pk %}" class="d-inline" 
                   onsubmit="return confirm('Вы уверены, что хотите удалить модель?')">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-outline-danger">
+                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
                     <i class="bi bi-trash me-1"></i> Удалить
                 </button>
             </form>
@@ -226,10 +251,36 @@
         </div>
     </div>
 </div>
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius:2px;border:1px solid #ccd1d8;">
+            <div class="modal-header" style="background:#f3f4f6;border-bottom:1px solid #ccd1d8;">
+                <h5 class="modal-title" id="deleteModalLabel"
+                    style="font-family:ui-monospace,Consolas,monospace;font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">
+                    Удаление модели
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                Модель «{{ model.name }}», её изображения и файл модели будут удалены безвозвратно.
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <form method="post" action="{% url 'delete_model' model.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
+(function () {
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+})();
 {% if model.status == 'training' or model.status == 'pending' %}
 (function () {
     const statusUrl = '{% url "check_model_status" model.pk %}';
@@ -255,17 +306,17 @@
             .then(r => r.json())
             .then(d => {
                 if (d.status === 'completed' || d.status === 'failed') { location.reload(); return; }
-                bar.style.width = d.progress + '%';
-                bar.setAttribute('aria-valuenow', d.progress);
-                pct.textContent = d.progress;
-                elapsedBadge.textContent = fmt(d.elapsed || 0);
+                if (bar) { bar.style.width = d.progress + '%'; bar.setAttribute('aria-valuenow', d.progress); }
+                if (pct) { pct.textContent = d.progress; }
+                if (elapsedBadge) { elapsedBadge.textContent = fmt(d.elapsed || 0); }
                 if (d.status === 'training') {
-                    title.textContent = 'Идёт обучение';
-                    stage.textContent = stageName(d.progress);
-                    badge.className = 'badge-status badge-training';
-                    badge.innerHTML = '<span class="training-animation">⏳</span> Обучение';
-                } else {
-                    title.textContent = 'Ожидание в очереди';
+                    if (title) { title.textContent = 'Идёт обучение'; }
+                    if (stage) { stage.textContent = stageName(d.progress); }
+                    if (badge) {
+                        badge.className = 'badge-status badge-training';
+                        badge.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Обучение';
+                    }
+                } else if (stage) {
                     stage.textContent = 'Задача в очереди Celery';
                 }
                 setTimeout(tick, 1000);

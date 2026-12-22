@@ -16,13 +16,13 @@
 <div class="row g-3 mb-4 fade-in">
     <div class="col-md-4">
         <div class="stat-card">
-            <div class="stat-number">{{ total_models }}</div>
+            <div class="stat-number">{{ training_models }}</div>
             <div class="text-muted small">Всего моделей</div>
         </div>
     </div>
     <div class="col-md-4">
         <div class="stat-card">
-            <div class="stat-number" style="color: var(--success);">{{ completed_models }}</div>
+            <div class="stat-number">{{ completed_models }}</div>
             <div class="text-muted small">Обучено</div>
         </div>
     </div>
@@ -43,9 +43,9 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <h5 class="card-title mb-0">{{ model.name }}</h5>
-                        <span class="badge-status badge-{{ model.status }}">
+                        <span class="badge-status badge-{{ model.status }}" id="badge-{{ model.pk }}">
                             {% if model.status == 'training' %}
-                            <span class="training-animation">⏳</span>
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                             {% endif %}
                             {{ model.get_status_display }}
                         </span>
@@ -58,19 +58,19 @@
                     <div class="row g-2 mt-2">
                         <div class="col-4">
                             <div class="text-center">
-                                <div class="fw-bold" style="color: var(--primary);">{{ model.accuracy|floatformat:2 }}</div>
+                                <div class="fw-bold">{{ model.accuracy|floatformat:2 }}</div>
                                 <div class="text-muted" style="font-size: 0.7rem;">Accuracy</div>
                             </div>
                         </div>
                         <div class="col-4">
                             <div class="text-center">
-                                <div class="fw-bold" style="color: var(--success);">{{ model.f1_score|floatformat:2 }}</div>
+                                <div class="fw-bold">{{ model.f1_score|floatformat:2 }}</div>
                                 <div class="text-muted" style="font-size: 0.7rem;">F1 Score</div>
                             </div>
                         </div>
                         <div class="col-4">
                             <div class="text-center">
-                                <div class="fw-bold" style="color: var(--text-secondary);">{{ model.training_duration }}s</div>
+                                <div class="fw-bold">{{ model.training_duration }}s</div>
                                 <div class="text-muted" style="font-size: 0.7rem;">Время</div>
                             </div>
                         </div>
@@ -115,4 +115,28 @@
     </a>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const urls = [
+        {% for model in models %}
+        {% if model.status == 'training' or model.status == 'pending' %}
+        '{% url "check_model_status" model.pk %}',
+        {% endif %}
+        {% endfor %}
+    ];
+    if (!urls.length) return;
+    function tick() {
+        Promise.all(urls.map(u => fetch(u).then(r => r.json()).catch(() => null)))
+            .then(results => {
+                const finished = results.some(d => d && (d.status === 'completed' || d.status === 'failed'));
+                if (finished) { location.reload(); return; }
+                setTimeout(tick, 3000);
+            });
+    }
+    setTimeout(tick, 3000);
+})();
+</script>
 {% endblock %}
