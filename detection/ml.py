@@ -55,14 +55,11 @@ def extract_features(paths, progress_cb=None):
 
 
 def train_and_select(X, y):
-    note = ''
     if min(np.bincount(y)) >= 2 and len(y) >= 8:
         Xtr_raw, Xte_raw, ytr, yte = train_test_split(
             X, y, test_size=0.25, stratify=y, random_state=42)
-        note = 'Метрики на отложенной выборке (25% данных)'
     else:
         Xtr_raw, Xte_raw, ytr, yte = X, X, y, y
-        note = 'Мало данных: метрики посчитаны на обучающей выборке'
 
     scaler = StandardScaler().fit(Xtr_raw)
     Xtr, Xte = scaler.transform(Xtr_raw), scaler.transform(Xte_raw)
@@ -97,7 +94,7 @@ def train_and_select(X, y):
         'classes': ['reference', 'defective'],
         'metrics': table[best_name],
     }
-    return artifact, table, note
+    return artifact, table
 
 
 @torch.no_grad()

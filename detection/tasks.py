@@ -41,7 +41,7 @@ def train_model(self, model_id):
         X = np.vstack([X_ref, X_def])
         y = np.array([0] * len(ref_paths) + [1] * len(def_paths))
 
-        artifact, table, note = ml.train_and_select(X, y)
+        artifact, table = ml.train_and_select(X, y)
         _set_progress(model.pk, 95)
 
         model.refresh_from_db()
@@ -58,7 +58,6 @@ def train_model(self, model_id):
         model.training_duration = int(time.time() - start)
         model.best_model_name = artifact['model_name']
         model.candidate_metrics = table
-        model.metrics_note = note
         for key, value in artifact['metrics'].items():
             setattr(model, key if key != 'f1' else 'f1_score', value)
         model.save()

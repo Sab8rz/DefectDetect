@@ -17,6 +17,10 @@ from .forms import DetectionModelForm, ImageUploadForm
 from .tasks import train_model, predict_images
 
 
+def home(request):
+    return render(request, 'detection/home.html')
+
+
 @login_required
 def dashboard(request):
     models_list = DetectionModel.objects.filter(owner=request.user)
@@ -82,7 +86,6 @@ def retrain_model(request, pk):
     model.training_duration = None
     model.best_model_name = ''
     model.candidate_metrics = None
-    model.metrics_note = ''
     if model.model_file:
         model.model_file.delete(save=False)
     model.save()

@@ -115,7 +115,6 @@ class CheckBatch(models.Model):
 
 
 class CheckItem(models.Model):
-    """Результат по одному фото внутри проверки."""
     batch = models.ForeignKey(CheckBatch, on_delete=models.CASCADE, related_name='items')
     image = models.ImageField('Фото', upload_to=check_image_path)            # в CheckItem
     filename = models.CharField('Исходное имя файла', max_length=255)

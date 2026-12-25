@@ -1,0 +1,221 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DefectDetect — контроль качества по фотографиям</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blue:#245BFF;
+  --blue-hover:#1B47D6;
+  --blue-soft:#EDF1FF;
+  --blue-light:#8FA6FF;
+  --navy:#101A46;
+  --ink:#101A46;
+  --mute:#5B6390;
+  --bg:#F8F9FD;
+  --surface:#FFFFFF;
+  --line:#E4E8F5;
+  --line-2:#C9D0E8;
+  --nav-h:68px;
+  --sans:'Manrope',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-padding-top:calc(var(--nav-h) + 12px)}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:16px;line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  scrollbar-width:thin;scrollbar-color:var(--line-2) var(--bg);
+}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:5px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:var(--blue)}
+::selection{background:var(--blue);color:#fff}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+button{font-family:inherit}
+
+/* nav */
+nav{
+  position:fixed;top:0;left:0;right:0;height:var(--nav-h);z-index:50;
+  display:flex;align-items:center;
+  background:rgba(248,249,253,.88);backdrop-filter:blur(10px);
+  border-bottom:1px solid transparent;transition:border-color .3s;
+}
+nav.scrolled{border-bottom-color:var(--line)}
+.nav-in{width:min(1080px,92%);margin:0 auto;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.02rem;letter-spacing:-.01em;color:var(--navy)}
+.brand svg{width:26px;height:26px}
+
+/* button */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+  background:var(--blue);color:#fff;border:0;border-radius:6px;
+  font-weight:600;font-size:.95rem;padding:.95rem 2.4rem;cursor:pointer;
+  transition:background .2s,transform .2s,box-shadow .2s;
+}
+.btn:hover{background:var(--blue-hover);transform:translateY(-1px);box-shadow:0 10px 24px rgba(36,91,255,.18)}
+.btn:active{transform:translateY(0);box-shadow:none}
+.btn:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.btn-sm{padding:.6rem 1.4rem;font-size:.85rem}
+
+/* hero */
+.hero{padding:calc(var(--nav-h) + 92px) 0 104px;text-align:center}
+.hero-frame{position:relative;width:min(780px,92%);margin:0 auto;padding:56px 32px}
+.corner{position:absolute;width:20px;height:20px;border:2px solid var(--line-2)}
+.corner.tl{top:0;left:0;border-right:0;border-bottom:0}
+.corner.tr{top:0;right:0;border-left:0;border-bottom:0}
+.corner.bl{bottom:0;left:0;border-right:0;border-top:0}
+.corner.br{bottom:0;right:0;border-left:0;border-top:0}
+.kicker{
+  display:inline-flex;align-items:center;gap:10px;
+  font-family:var(--mono);font-size:.7rem;letter-spacing:.26em;text-transform:uppercase;color:var(--blue);
+  margin-bottom:1.6rem;
+}
+.kicker::before{content:'';width:8px;height:8px;background:var(--blue)}
+h1{
+  font-size:clamp(2.1rem,5.2vw,3.7rem);font-weight:800;line-height:1.1;
+  letter-spacing:-.02em;color:var(--navy);margin-bottom:1.4rem;
+}
+.lead{color:var(--mute);font-size:1.06rem;max-width:52ch;margin:0 auto 2.4rem}
+.hero-note{margin-top:1.4rem;font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
+
+/* about */
+.about{border-top:1px solid var(--line);background:var(--surface)}
+.about-in{width:min(1080px,92%);margin:0 auto;padding:88px 0;display:grid;grid-template-columns:220px 1fr;gap:56px}
+.about-label{font-family:var(--mono);font-size:.7rem;letter-spacing:.26em;text-transform:uppercase;color:var(--blue);padding-top:.4rem}
+.about-body p{color:var(--mute);font-size:1.02rem;max-width:62ch}
+.about-body p + p{margin-top:1.1rem}
+.about-body strong{color:var(--navy);font-weight:700}
+
+/* statement */
+.statement{background:var(--navy);color:#fff;text-align:center;padding:92px 0}
+.statement-in{width:min(760px,92%);margin:0 auto}
+.statement h2{font-size:clamp(1.5rem,3.4vw,2.35rem);font-weight:700;line-height:1.25;letter-spacing:-.01em;margin-bottom:1.2rem}
+.statement h2 span{color:var(--blue-light)}
+.statement p{font-family:var(--mono);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:#A9B2D8}
+
+/* footer */
+footer{border-top:1px solid var(--line);background:var(--bg)}
+.f-in{width:min(1080px,92%);margin:0 auto;padding:30px 0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.f-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.9rem;color:var(--navy)}
+.f-brand svg{width:20px;height:20px}
+.f-copy{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;color:var(--mute)}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(16px);transition:opacity .6s ease var(--d,0s),transform .6s ease var(--d,0s)}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:760px){
+  .hero{padding:calc(var(--nav-h) + 60px) 0 72px}
+  .hero-frame{padding:40px 18px}
+  .about-in{grid-template-columns:1fr;gap:20px;padding:64px 0}
+  .statement{padding:68px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  .rv{opacity:1;transform:none}
+}
+:root{--bg:#0B0B0C;--surface:#161618;--line:#2C2C31;--line-2:#3E3E45;--ink:#F4F4F2;--mute:#9C9C96;--blue:#B6FF00;--blue-hover:#A0E600;--blue-light:#B6FF00;--blue-soft:#1A2000}
+nav{background:rgba(11,11,12,.88)}
+h1,.brand,.f-brand,.about-body strong{color:var(--ink)}
+.kicker,.about-label{color:var(--blue)}
+.kicker::before{background:var(--blue)}
+.statement{background:#000}
+.statement h2 span{color:var(--blue)}
+.statement p{color:#9C9C96}
+.btn{color:#0B0B0C}
+.btn:hover{background:var(--blue-hover);box-shadow:0 10px 24px rgba(182,255,0,.15)}
+.brand svg rect,.f-brand svg rect{stroke:#F4F4F2}
+.brand svg circle,.brand svg path,.f-brand svg circle{stroke:#B6FF00}
+::selection{background:#B6FF00;color:#0B0B0C}
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <div class="nav-in">
+    <a class="brand" href="{% url 'home' %}">
+      <svg viewBox="0 0 26 26" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="23" height="23" stroke="#101A46" stroke-width="2"/>
+        <circle cx="13" cy="13" r="4" stroke="#245BFF" stroke-width="2"/>
+        <path d="M13 1.5v5M13 19.5v5M1.5 13h5M19.5 13h5" stroke="#245BFF" stroke-width="2"/>
+      </svg>
+      DefectDetect
+    </a>
+    {% if user.is_authenticated %}
+      <a href="{% url 'dashboard' %}" class="btn btn-sm">Личный кабинет</a>
+    {% else %}
+      <a href="{% url 'login' %}" class="btn btn-sm">Войти</a>
+    {% endif %}
+  </div>
+</nav>
+
+<main>
+  <header class="hero">
+    <div class="hero-frame">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+      <div class="kicker rv">Система контроля качества</div>
+      <h1 class="rv" style="--d:.10s">Брак виден сразу</h1>
+      <p class="lead rv" style="--d:.20s">
+        DefectDetect помогает отличать годные детали от бракованных по фотографиям.
+        Модель обучается на примерах ваших снимках деталей
+      </p>
+      <div class="rv" style="--d:.24s">
+        {% if user.is_authenticated %}
+          <a href="{% url 'dashboard' %}" class="btn">Личный кабинет</a>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn">Войти</a>
+        {% endif %}
+      </div>
+      <div class="hero-note rv" style="--d:.36s">Доступ по учётной записи</div>
+    </div>
+  </header>
+
+  <section class="about">
+    <div class="about-in">
+      <div class="about-label rv">О сервисе</div>
+      <div class="about-body">
+        <p class="rv">
+          Сервис предназначен для производств, где качество деталей можно контролировать по изображениям.
+          Он запоминает, как выглядят годные и бракованные детали, и дальше помогает находить брак на новых снимках
+        </p>
+        <p class="rv" style="--d:.08s">
+          Работа ведётся в личном кабинете. Результаты сохраняются, к ним можно вернуться в любой момент
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var nav = document.getElementById('nav');
+  function onScroll() { nav.classList.toggle('scrolled', (window.scrollY || 0) > 8); }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  var els = document.querySelectorAll('.rv');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if ('IntersectionObserver' in window && !reduced) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12 });
+    els.forEach(function (el) { io.observe(el); });
+  } else {
+    els.forEach(function (el) { el.classList.add('in'); });
+  }
+})();
+</script>
+</body>
+</html>

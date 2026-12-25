@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ title }} | DefectDetect{% endblock %}
+{% block branding %}<h1 id="site-name"><a href="{% url 'admin:index' %}">DefectDetect · администрирование</a></h1>{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<style>
+:root{
+  --primary:#B6FF00;--secondary:#0B0B0C;--accent:#B6FF00;--primary-fg:#0B0B0C;
+  --body-bg:#0B0B0C;--body-fg:#F4F4F2;--body-quiet-color:#9C9C96;--body-loud-color:#fff;
+  --header-bg:#000;--header-color:#F4F4F2;--header-branding-color:#fff;--header-link-color:#B6FF00;
+  --breadcrumbs-bg:#161618;--breadcrumbs-fg:#9C9C96;--breadcrumbs-link-fg:#B6FF00;
+  --hairline-color:#2C2C31;--border-color:#2C2C31;--error-fg:#FF9A9A;
+  --message-success-bg:rgba(182,255,0,.12);--message-warning-bg:rgba(255,194,77,.12);--message-error-bg:rgba(255,92,92,.12);
+  --darkened-bg:#161618;--selected-bg:#1E1E21;--selected-row:#1E1E21;
+  --button-bg:#B6FF00;--button-fg:#0B0B0C;--button-hover-bg:#A0E600;
+  --default-button-bg:#1E1E21;--default-button-fg:#F4F4F2;--default-button-hover-bg:#2C2C31;
+  --close-button-bg:#2C2C31;--close-button-hover-bg:#3E3E45;
+  --link-fg:#B6FF00;--link-hover-color:#D2FF66;--link-selected-fg:#fff;
+  --object-tools-bg:#B6FF00;--object-tools-fg:#0B0B0C;--object-tools-hover-bg:#A0E600;
+}
+.module,.inline-group,fieldset,#changelist-filter{background:var(--darkened-bg)}
+</style>
+{% endblock %}
