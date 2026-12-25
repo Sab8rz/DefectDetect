@@ -12,7 +12,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .models import DetectionModel, TrainingImage
+from .models import DetectionModel, TrainingImage, CheckBatch
 from .forms import DetectionModelForm, ImageUploadForm
 from .tasks import train_model, predict_images
 
@@ -58,28 +58,14 @@ def model_detail(request, pk):
     model = get_object_or_404(DetectionModel, pk=pk)
     reference_images = model.images.filter(image_type='reference')
     defective_images = model.images.filter(image_type='defective')
-    
-    check_results = None
-    last_task_id = request.session.get('last_check_task_id')
-    last_model_id = request.session.get('last_check_model_id')
-    
-    if last_task_id and str(model.pk) == last_model_id:
-        from django_celery_results.models import TaskResult
-        import json
-        try:
-            tr = TaskResult.objects.get(task_id=last_task_id)
-            if tr.status == 'SUCCESS':
-                check_results = json.loads(tr.result)
-        except TaskResult.DoesNotExist:
-            pass
-
+    check_batches = model.check_batches.prefetch_related('items').all()[:10]
     return render(request, 'detection/model_detail.html', {
         'model': model,
         'reference_images': reference_images,
         'defective_images': defective_images,
         'reference_count': reference_images.count(),
         'defective_count': defective_images.count(),
-        'check_results': check_results,
+        'check_batches': check_batches,
     })
 
 
@@ -144,21 +130,17 @@ def check_image(request, pk):
     if not files:
         return JsonResponse({'error': 'Файлы не переданы'}, status=400)
     if len(files) > 300:
-        return JsonResponse({'error': 'Максимум 300 файлов'}, status=400)
-    tmp_dir = os.path.join(settings.MEDIA_ROOT, 'checks')
+        return JsonResponse({'error': 'Максимум 300 файлов за раз'}, status=400)
+    tmp_dir = os.path.join(settings.MEDIA_ROOT, 'checks_tmp')
     os.makedirs(tmp_dir, exist_ok=True)
-    paths = []
+    pairs = []
     for img in files:
         tmp_path = os.path.join(tmp_dir, '%s_%s' % (uuid.uuid4().hex, img.name))
         with open(tmp_path, 'wb') as f:
             for chunk in img.chunks():
                 f.write(chunk)
-        paths.append(tmp_path)
-    task = predict_images.delay(str(model.pk), paths)
-
-    request.session['last_check_task_id'] = str(task.id)
-    request.session['last_check_model_id'] = str(model.pk)
-    
+        pairs.append([tmp_path, img.name])
+    task = predict_images.delay(str(model.pk), pairs)
     return JsonResponse({'task_id': task.id})
 
 
@@ -168,8 +150,8 @@ def check_result(request, task_id):
     if not res.ready():
         return JsonResponse({'status': 'pending'})
     result = res.result
-    if isinstance(result, list):
-        return JsonResponse({'status': 'done', 'results': result})
+    if isinstance(result, dict) and 'results' in result:
+        return JsonResponse({'status': 'done', 'batch_id': result['batch_id'], 'results': result['results']})
     if isinstance(result, dict) and 'error' in result:
         return JsonResponse({'status': 'failed', 'error': result['error']})
     return JsonResponse({'status': 'failed', 'error': str(result)})
@@ -179,6 +161,34 @@ def check_result(request, task_id):
 @require_http_methods(["DELETE", "POST"])
 def delete_model(request, pk):
     model = get_object_or_404(DetectionModel, pk=pk)
+    files = []
+    if model.model_file:
+        files.append(model.model_file)
+    for img in model.images.all():
+        files.append(img.image)
+    for batch in model.check_batches.all():
+        for item in batch.items.all():
+            files.append(item.image)
+    for f in files:
+        try:
+            f.delete(save=False)
+        except Exception:
+            pass
     model.delete()
     messages.success(request, 'Модель удалена')
     return redirect('dashboard')
+
+
+@login_required
+@require_http_methods(["POST"])
+def delete_check_batch(request, pk, batch_pk):
+    model = get_object_or_404(DetectionModel, pk=pk)
+    batch = get_object_or_404(CheckBatch, pk=batch_pk, model=model)
+    for item in batch.items.all():
+        try:
+            item.image.delete(save=False)
+        except Exception:
+            pass
+    batch.delete()
+    messages.success(request, 'Пачка проверки удалена')
+    return redirect('model_detail', pk=pk)

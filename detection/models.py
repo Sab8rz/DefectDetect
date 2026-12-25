@@ -72,3 +72,36 @@ class TrainingImage(models.Model):
     
     def __str__(self):
         return f"{self.filename} ({self.get_image_type_display()})"
+
+
+class CheckBatch(models.Model):
+    model = models.ForeignKey(DetectionModel, on_delete=models.CASCADE, related_name='check_batches')
+    created_at = models.DateTimeField('Дата проверки', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Проверка деталей'
+        verbose_name_plural = 'Проверки деталей'
+
+    @property
+    def good_count(self):
+        return self.items.filter(label='reference').count()
+
+    @property
+    def bad_count(self):
+        return self.items.filter(label='defective').count()
+
+    def __str__(self):
+        return 'Проверка %s (%s)' % (self.model.name, self.created_at.strftime('%d.%m.%Y %H:%M'))
+
+
+class CheckItem(models.Model):
+    """Результат по одному фото внутри проверки."""
+    batch = models.ForeignKey(CheckBatch, on_delete=models.CASCADE, related_name='items')
+    image = models.ImageField('Фото', upload_to='checks/')
+    filename = models.CharField('Исходное имя файла', max_length=255)
+    label = models.CharField('Вердикт', max_length=20)
+    confidence = models.FloatField('Вероятность', null=True, blank=True)
+
+    def __str__(self):
+        return self.filename

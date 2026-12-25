@@ -69,17 +69,40 @@ def train_model(self, model_id):
 
 
 @shared_task(bind=True)
-def predict_images(self, model_id, image_paths):
+def predict_images(self, model_id, pairs):
+    from django.core.files import File
+    from .models import CheckBatch, CheckItem
+
+    paths = [p[0] for p in pairs]
     try:
         model = DetectionModel.objects.get(id=model_id)
         with model.model_file.open('rb') as f:
             artifact = pickle.load(f)
-        results = ml.predict_paths(artifact, image_paths)
-        for path in image_paths:
+
+        results = ml.predict_paths(artifact, paths)
+
+        batch = CheckBatch.objects.create(model=model)
+        out = []
+        for (path, orig), res in zip(pairs, results):
+            item = CheckItem(batch=batch, filename=orig,
+                             label=res['label'], confidence=res['confidence'])
+            with open(path, 'rb') as fh:
+                item.image.save(orig, File(fh), save=True)
             try:
                 os.remove(path)
             except OSError:
                 pass
-        return results
+            out.append({
+                'filename': orig,
+                'label': res['label'],
+                'confidence': res['confidence'],
+                'url': item.image.url,
+            })
+        return {'batch_id': batch.pk, 'results': out}
     except Exception as exc:
+        for path in paths:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
         return {'error': str(exc)}
