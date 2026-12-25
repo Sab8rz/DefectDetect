@@ -1,5 +1,6 @@
 import pickle
 import time
+import os
 
 from celery import shared_task
 from django.core.files.base import ContentFile
@@ -73,14 +74,8 @@ def predict_images(self, model_id, image_paths):
         model = DetectionModel.objects.get(id=model_id)
         with model.model_file.open('rb') as f:
             artifact = pickle.load(f)
-        results = []
+        results = ml.predict_paths(artifact, image_paths)
         for path in image_paths:
-            pred = ml.predict_path(artifact, path)
-            results.append({
-                'filename': os.path.basename(path),
-                'label': pred['label'],
-                'confidence': pred['confidence'],
-            })
             try:
                 os.remove(path)
             except OSError:

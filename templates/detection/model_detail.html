@@ -195,13 +195,71 @@
 {% if model.status == 'completed' and model.model_file %}
 <div class="card mb-4 fade-in">
     <div class="card-header bg-transparent">
-        <h5 class="mb-0"><i class="bi bi-search me-2"></i>Проверка детали</h5>
+        <h5 class="mb-0"><i class="bi bi-search me-2"></i>Проверка деталей</h5>
     </div>
     <div class="card-body">
-        <div class="d-flex flex-wrap gap-2 align-items-center">
-            <input type="file" id="checkFile" class="form-control" style="max-width:340px;" accept="image/*">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <input type="file" id="checkFiles" class="form-control" style="max-width:400px;" multiple accept="image/*">
             <button type="button" class="btn btn-primary" id="checkBtn">Проверить</button>
         </div>
+        <small class="text-muted d-block">До 300 файлов за раз. Результаты сохраняются до следующей проверки.</small>
+
+        {% if check_results %}
+        <div id="dbResults" class="mt-4">
+            <h6 class="text-success mb-3">Результаты последней проверки</h6>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header bg-transparent d-flex justify-content-between">
+                            <span class="text-success fw-bold"><i class="bi bi-check-circle me-1"></i>Годные</span>
+                            <span class="badge bg-success">{{ check_results|length }}</span>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                                <table class="table table-sm table-striped mb-0">
+                                    <thead><tr><th>Файл</th><th>Вероятность</th></tr></thead>
+                                    <tbody>
+                                        {% for r in check_results %}
+                                            {% if r.label == 'reference' %}
+                                            <tr>
+                                                <td class="text-truncate" style="max-width: 200px;" title="{{ r.filename }}">{{ r.filename }}</td>
+                                                <td>{{ r.confidence|floatformat:1 }}%</td>
+                                            </tr>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header bg-transparent d-flex justify-content-between">
+                            <span class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i>С дефектом</span>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                                <table class="table table-sm table-striped mb-0">
+                                    <thead><tr><th>Файл</th><th>Вероятность</th></tr></thead>
+                                    <tbody>
+                                        {% for r in check_results %}
+                                            {% if r.label == 'defective' %}
+                                            <tr>
+                                                <td class="text-truncate" style="max-width: 200px;" title="{{ r.filename }}">{{ r.filename }}</td>
+                                                <td>{{ r.confidence|floatformat:1 }}%</td>
+                                            </tr>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
         <div id="checkResult" class="mt-3" hidden></div>
     </div>
 </div>
@@ -297,71 +355,23 @@
 {% block extra_js %}
 <script>
 (function () {
-    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
-})();
-{% if model.status == 'training' or model.status == 'pending' %}
-(function () {
-    const statusUrl = '{% url "check_model_status" model.pk %}';
-    const bar = document.getElementById('progressBar');
-    const pct = document.getElementById('progressPct');
-    const elapsedBadge = document.getElementById('elapsedBadge');
-    const stage = document.getElementById('stageText');
-    const title = document.getElementById('trainingStatus');
-    const badge = document.getElementById('statusBadge');
-
-    function fmt(s) {
-        const m = Math.floor(s / 60), r = s % 60;
-        return m > 0 ? m + ' мин ' + r + ' сек' : r + ' сек';
-    }
-    function stageName(p) {
-        if (p < 5) return 'Загрузка изображений';
-        if (p < 40) return 'Извлечение признаков: эталонные фото';
-        if (p < 75) return 'Извлечение признаков: бракованные фото';
-        if (p < 95) return 'Обучение и выбор алгоритма';
-        return 'Сохранение артефакта модели';
-    }
-    function tick() {
-        fetch(statusUrl)
-            .then(r => r.json())
-            .then(d => {
-                if (d.status === 'completed' || d.status === 'failed') { location.reload(); return; }
-                if (bar) { bar.style.width = d.progress + '%'; bar.setAttribute('aria-valuenow', d.progress); }
-                if (pct) { pct.textContent = d.progress; }
-                if (elapsedBadge) { elapsedBadge.textContent = fmt(d.elapsed || 0); }
-                if (d.status === 'training') {
-                    if (title) { title.textContent = 'Идёт обучение'; }
-                    if (stage) { stage.textContent = stageName(d.progress); }
-                    if (badge) {
-                        badge.className = 'badge-status badge-training';
-                        badge.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Обучение';
-                    }
-                } else if (stage) {
-                    stage.textContent = 'Задача в очереди Celery';
-                }
-                setTimeout(tick, 1000);
-            })
-            .catch(() => setTimeout(tick, 3000));
-    }
-    tick();
-})();
-{% endif %}
-(function () {
     const btn = document.getElementById('checkBtn');
     if (!btn) return;
-    const fileInput = document.getElementById('checkFile');
+    const fileInput = document.getElementById('checkFiles');
     const box = document.getElementById('checkResult');
-    const resultUrl = '/check-result/';
+    const MAX = 300;
 
     function csrf() {
         const m = document.cookie.match(/csrftoken=([^;]+)/);
         return m ? m[1] : '';
     }
+
     function show(html) { box.hidden = false; box.innerHTML = html; }
 
     btn.addEventListener('click', function () {
-        if (!fileInput.files.length) { show('<span class="text-danger">Выберите фото детали.</span>'); return; }
+        if (!fileInput.files.length) { show('<span class="text-danger">Выберите файлы.</span>'); return; }
         const fd = new FormData();
-        fd.append('image', fileInput.files[0]);
+        Array.from(fileInput.files).forEach(f => fd.append('images', f));
         btn.disabled = true;
         show('<span class="spinner-border spinner-border-sm me-2"></span>Анализ...');
         fetch('{% url "check_image" model.pk %}', {
@@ -378,21 +388,50 @@
     });
 
     function poll(taskId) {
-        fetch(resultUrl + taskId + '/')
+        fetch('/check-result/' + taskId + '/')
             .then(r => r.json())
             .then(d => {
                 if (d.status === 'pending') { setTimeout(() => poll(taskId), 1000); return; }
                 btn.disabled = false;
                 if (d.status === 'done') {
-                    const bad = d.label === 'defective';
-                    const conf = d.confidence != null ? ' · уверенность ' + Math.round(d.confidence * 100) + '%' : '';
-                    show('<span class="badge-status ' + (bad ? 'badge-failed' : 'badge-completed') + '">' +
-                         (bad ? 'Брак' : 'Эталон (норма)') + '</span><span class="text-muted ms-2">' + conf + '</span>');
+                    renderResults(d.results);
                 } else {
                     show('<span class="text-danger">Ошибка: ' + (d.error || 'неизвестно') + '</span>');
                 }
             })
             .catch(() => setTimeout(() => poll(taskId), 2000));
+    }
+
+    function renderResults(results) {
+        const good = results.filter(r => r.label === 'reference');
+        const bad = results.filter(r => r.label === 'defective');
+        const total = results.length;
+
+        function card(title, icon, color, items) {
+            let html = '<div class="col-md-6"><div class="card"><div class="card-header bg-transparent d-flex justify-content-between align-items-center">';
+            html += '<h6 class="mb-0" style="color:' + color + '"><i class="bi ' + icon + ' me-1"></i>' + title + '</h6>';
+            html += '<span class="badge" style="background:' + color + '">' + items.length + ' / ' + total + '</span>';
+            html += '</div><div class="card-body"><div class="table-responsive" style="max-height:300px;overflow-y:auto;">';
+            html += '<table class="table table-sm table-striped mb-0"><thead><tr><th>Файл</th><th>Вероятность</th></tr></thead><tbody>';
+            if (items.length) {
+                items.forEach(r => {
+                    const pct = r.confidence != null ? Math.round(r.confidence * 100) + '%' : '?';
+                    html += '<tr><td class="text-truncate" style="max-width:200px;" title="' + r.filename + '">' + r.filename + '</td><td>' + pct + '</td></tr>';
+                });
+            } else {
+                html += '<tr><td colspan="2"><small class="text-muted">Нет</small></td></tr>';
+            }
+            html += '</tbody></table></div></div></div></div>';
+            return html;
+        }
+
+        let html = '<div class="row g-3">';
+        html += card('Годные', 'bi-check-circle', 'var(--success)', good);
+        html += card('С дефектом', 'bi-x-circle', 'var(--danger)', bad);
+        html += '</div>';
+        html += '<small class="text-muted d-block mt-2">Вероятность — внутренняя оценка модели: насколько она уверена в своём ответе.</small>';
+
+        show(html);
     }
 })();
 </script>

@@ -58,12 +58,28 @@ def model_detail(request, pk):
     model = get_object_or_404(DetectionModel, pk=pk)
     reference_images = model.images.filter(image_type='reference')
     defective_images = model.images.filter(image_type='defective')
+    
+    check_results = None
+    last_task_id = request.session.get('last_check_task_id')
+    last_model_id = request.session.get('last_check_model_id')
+    
+    if last_task_id and str(model.pk) == last_model_id:
+        from django_celery_results.models import TaskResult
+        import json
+        try:
+            tr = TaskResult.objects.get(task_id=last_task_id)
+            if tr.status == 'SUCCESS':
+                check_results = json.loads(tr.result)
+        except TaskResult.DoesNotExist:
+            pass
+
     return render(request, 'detection/model_detail.html', {
         'model': model,
         'reference_images': reference_images,
         'defective_images': defective_images,
         'reference_count': reference_images.count(),
         'defective_count': defective_images.count(),
+        'check_results': check_results,
     })
 
 
@@ -139,6 +155,10 @@ def check_image(request, pk):
                 f.write(chunk)
         paths.append(tmp_path)
     task = predict_images.delay(str(model.pk), paths)
+
+    request.session['last_check_task_id'] = str(task.id)
+    request.session['last_check_model_id'] = str(model.pk)
+    
     return JsonResponse({'task_id': task.id})
 
 

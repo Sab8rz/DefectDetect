@@ -1,5 +1,6 @@
 import numpy as np
 import torch
+import os
 from PIL import Image
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
@@ -100,12 +101,33 @@ def train_and_select(X, y):
 
 
 @torch.no_grad()
-def predict_path(artifact, path):
+def predict_paths(artifact, paths):
     net = get_extractor()
-    feats = net(load_tensor(path).unsqueeze(0)).squeeze(-1).squeeze(-1).numpy()
     clf, scaler = artifact['model'], artifact['scaler']
-    pred = int(clf.predict(scaler.transform(feats))[0])
-    confidence = None
+    
+    feats = []
+    batch_size = 32
+    for i in range(0, len(paths), batch_size):
+        batch_paths = paths[i:i + batch_size]
+        tensors = torch.stack([load_tensor(p) for p in batch_paths])
+        batch_feats = net(tensors).squeeze(-1).squeeze(-1).numpy()
+        feats.append(batch_feats)
+    
+    all_feats = np.vstack(feats)
+    scaled_feats = scaler.transform(all_feats)
+    preds = clf.predict(scaled_feats)
+    
+    probs = None
     if hasattr(clf, 'predict_proba'):
-        confidence = round(float(clf.predict_proba(scaler.transform(feats))[0][pred]), 4)
-    return {'label': 'defective' if pred == 1 else 'reference', 'confidence': confidence}
+        probs = clf.predict_proba(scaled_feats)
+    
+    results = []
+    for i, path in enumerate(paths):
+        pred_label = 'defective' if preds[i] == 1 else 'reference'
+        confidence = float(probs[i][preds[i]]) if probs is not None else None
+        results.append({
+            'filename': os.path.basename(path),
+            'label': pred_label,
+            'confidence': confidence,
+        })
+    return results
