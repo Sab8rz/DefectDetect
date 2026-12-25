@@ -19,7 +19,7 @@ from .tasks import train_model, predict_images
 
 @login_required
 def dashboard(request):
-    models_list = DetectionModel.objects.all()
+    models_list = DetectionModel.objects.filter(owner=request.user)
     return render(request, 'detection/dashboard.html', {
         'models': models_list,
         'total_models': models_list.count(),
@@ -35,7 +35,9 @@ def create_model(request):
         image_form = ImageUploadForm(request.POST, request.FILES)
         if form.is_valid() and image_form.is_valid():
             with transaction.atomic():
-                detection_model = form.save()
+                detection_model = form.save(commit=False)
+                detection_model.owner = request.user
+                detection_model.save()
                 for img in image_form.cleaned_data['reference_images']:
                     TrainingImage.objects.create(
                         model=detection_model, image=img,
@@ -55,7 +57,7 @@ def create_model(request):
 
 @login_required
 def model_detail(request, pk):
-    model = get_object_or_404(DetectionModel, pk=pk)
+    model = get_object_or_404(DetectionModel, pk=pk, owner=request.user)
     reference_images = model.images.filter(image_type='reference')
     defective_images = model.images.filter(image_type='defective')
     check_batches = model.check_batches.prefetch_related('items').all()[:10]
@@ -72,7 +74,7 @@ def model_detail(request, pk):
 @login_required
 @require_http_methods(["POST"])
 def retrain_model(request, pk):
-    model = get_object_or_404(DetectionModel, pk=pk)
+    model = get_object_or_404(DetectionModel, pk=pk, owner=request.user)
     model.status = 'pending'
     model.progress = 0
     model.started_at = None
@@ -91,7 +93,7 @@ def retrain_model(request, pk):
 
 @login_required
 def check_model_status(request, pk):
-    model = get_object_or_404(DetectionModel, pk=pk)
+    model = get_object_or_404(DetectionModel, pk=pk, owner=request.user)
     elapsed = None
     if model.started_at and model.status in ('pending', 'training'):
         elapsed = max(0, int((timezone.now() - model.started_at).total_seconds()))
@@ -111,7 +113,7 @@ def check_model_status(request, pk):
 
 @login_required
 def download_model(request, pk):
-    model = get_object_or_404(DetectionModel, pk=pk, status='completed')
+    model = get_object_or_404(DetectionModel, pk=pk, status='completed', owner=request.user)
     if not model.model_file:
         messages.error(request, 'Файл модели ещё не сформирован')
         return redirect('model_detail', pk=pk)
@@ -123,7 +125,7 @@ def download_model(request, pk):
 @login_required
 @require_http_methods(["POST"])
 def check_image(request, pk):
-    model = get_object_or_404(DetectionModel, pk=pk, status='completed')
+    model = get_object_or_404(DetectionModel, pk=pk, status='completed', owner=request.user)
     if not model.model_file:
         return JsonResponse({'error': 'Модель ещё не обучена'}, status=400)
     files = request.FILES.getlist('images')
@@ -145,7 +147,8 @@ def check_image(request, pk):
 
 
 @login_required
-def check_result(request, task_id):
+def check_result(request, pk, task_id):
+    get_object_or_404(DetectionModel, pk=pk, owner=request.user)
     res = AsyncResult(task_id)
     if not res.ready():
         return JsonResponse({'status': 'pending'})
@@ -160,7 +163,7 @@ def check_result(request, task_id):
 @login_required
 @require_http_methods(["DELETE", "POST"])
 def delete_model(request, pk):
-    model = get_object_or_404(DetectionModel, pk=pk)
+    model = get_object_or_404(DetectionModel, pk=pk, owner=request.user)
     files = []
     if model.model_file:
         files.append(model.model_file)
@@ -175,14 +178,14 @@ def delete_model(request, pk):
         except Exception:
             pass
     model.delete()
-    messages.success(request, 'Модель удалена')
+    messages.success(request, 'Модель и все её файлы удалены.')
     return redirect('dashboard')
 
 
 @login_required
 @require_http_methods(["POST"])
 def delete_check_batch(request, pk, batch_pk):
-    model = get_object_or_404(DetectionModel, pk=pk)
+    model = get_object_or_404(DetectionModel, pk=pk, owner=request.user)
     batch = get_object_or_404(CheckBatch, pk=batch_pk, model=model)
     for item in batch.items.all():
         try:
@@ -190,5 +193,5 @@ def delete_check_batch(request, pk, batch_pk):
         except Exception:
             pass
     batch.delete()
-    messages.success(request, 'Пачка проверки удалена')
+    messages.success(request, 'Пачка проверки удалена.')
     return redirect('model_detail', pk=pk)

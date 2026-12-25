@@ -474,7 +474,7 @@ document.addEventListener('click', function (e) {
     });
 
     function poll(taskId) {
-        fetch('/check-result/' + taskId + '/')
+        fetch('/model/{{ model.pk }}/check-result/' + taskId + '/')
             .then(r => r.json())
             .then(d => {
                 if (d.status === 'pending') { setTimeout(() => poll(taskId), 1000); return; }

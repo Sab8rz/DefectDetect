@@ -2,6 +2,24 @@
 
 {% block title %}Панель управления — DefectDetect{% endblock %}
 
+{% block extra_css %}
+<style>
+    .btn i {
+        vertical-align: middle;
+        margin-top: -2px;
+    }
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+    }
+    .btn-primary i {
+        margin: 0 !important;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4 fade-in">
     <div>
@@ -9,14 +27,15 @@
         <p class="text-muted mb-0">Управление моделями обнаружения дефектов</p>
     </div>
     <a href="{% url 'create_model' %}" class="btn btn-primary">
-        <i class="bi bi-plus-lg me-1"></i> Новая модель
+        <i class="bi bi-plus-lg"></i> Новая модель
     </a>
 </div>
 
 <div class="row g-3 mb-4 fade-in">
     <div class="col-md-4">
         <div class="stat-card">
-            <div class="stat-number">{{ training_models }}</div>
+            <!-- Исправлено: было training_models, стало total_models -->
+            <div class="stat-number">{{ total_models }}</div>
             <div class="text-muted small">Всего моделей</div>
         </div>
     </div>
@@ -111,7 +130,7 @@
     <h4>Нет моделей</h4>
     <p class="mb-3">Создайте первую модель, загрузив эталонные и бракованные изображения</p>
     <a href="{% url 'create_model' %}" class="btn btn-primary">
-        <i class="bi bi-plus-lg me-1"></i> Создать модель
+        <i class="bi bi-plus-lg"></i> Создать модель
     </a>
 </div>
 {% endif %}
