@@ -172,7 +172,7 @@
             {% endif %}
             <form method="post" action="{% url 'retrain_model' model.pk %}" class="d-inline">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-outline-primary">
+                <button type="submit" class="btn btn-outline-primary retrain-btn">
                     <i class="bi bi-arrow-repeat me-1"></i> Переобучить модель
                 </button>
             </form>
